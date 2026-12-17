@@ -248,6 +248,26 @@ function buildShapes() {
   const hubX = trooly.pts[0];
   const hubY = trooly.pts[1];
 
+  // Precompute per-vertex acoustic bridge pinning (0 at crossing, 1 at lobe bellies) & loop-coupled weights
+  const troolyNormals = new Float32Array(N_PTS * 2);
+  const troolyBridgePin = new Float32Array(N_PTS);
+  const troolyPhaseU = new Float32Array(N_PTS);
+  for (let i = 0; i < N_PTS; i++) {
+    const prev = (i - 1 + N_PTS) % N_PTS;
+    const next = (i + 1) % N_PTS;
+    const tx = trooly.pts[next * 2] - trooly.pts[prev * 2];
+    const ty = trooly.pts[next * 2 + 1] - trooly.pts[prev * 2 + 1];
+    const tl = Math.hypot(tx, ty) || 1;
+    troolyNormals[i * 2] = -ty / tl;
+    troolyNormals[i * 2 + 1] = tx / tl;
+    const distCross = Math.hypot(trooly.pts[i * 2] - hubX, trooly.pts[i * 2 + 1] - hubY);
+    // Wide cubic-smooth zero-pin right at crossing node (bridge) so string bows in a silky parabola with zero kink!
+    const pin = Math.min(1, distCross / 15.0);
+    const isLeft = trooly.pts[i * 2] < hubX;
+    troolyBridgePin[i] = pin * pin * (3 - 2 * pin) * (isLeft ? 0.72 : 1.0);
+    troolyPhaseU[i] = (i / N_PTS) * TAU;
+  }
+
   // 2. Balanced Symmetric Infinity (Lemniscate of Bernoulli for 3-bead Parallel tools)
   for (let i = 0; i < M; i++) {
     const u = Math.PI - (i / M) * TAU;
@@ -279,7 +299,7 @@ function buildShapes() {
   }
   const cassini_peanut = resampleToF32(rx, ry, M, N_PTS);
 
-  return { trooly, sym_inf, chain3, cassini_peanut, hubX, hubY };
+  return { trooly, sym_inf, chain3, cassini_peanut, hubX, hubY, troolyNormals, troolyBridgePin, troolyPhaseU };
 }
 
 const SHAPES = buildShapes();
@@ -414,7 +434,13 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
     const toPts = new Float32Array(SHAPES[activeShape].pts);
     const curPts = new Float32Array(SHAPES[activeShape].pts);
     const drawPts = new Float32Array(SHAPES[activeShape].pts);
+    const overtonePtsA = new Float32Array(SHAPES[activeShape].pts);
+    const overtonePtsB = new Float32Array(SHAPES[activeShape].pts);
     let morphProgress = 1;
+    let doneSpringVal = 1;
+    let doneSpringVel = 0;
+    let doneAlignShift = 0;
+    let doneAlignRev = false;
     let currentArcLen = SHAPES[activeShape].totalLen;
 
     let speed = initSpec.speed;
@@ -436,7 +462,9 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
 
     let headPos = 0; // [0..N_PTS)
     let writeClock = 0;
-    let doneSealProgress = displayedState === 'done' ? 1 : 0;
+    let doneElapsed = displayedState === 'done' ? 99 : 0;
+    let doneStartTrail = 0.28;
+    let doneZipHead = 0;
     let errorShakeTime = 99;
 
     // Cached LUTs
@@ -449,17 +477,35 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
 
     const commitState = (next: TroolyAgentState) => {
       const nextSpec = STATE_SPECS[next];
-      if (nextSpec.shape !== activeShape) {
+      if (next === 'done') {
+        // Unified elastic spring track return + wet ink bidirectional zip + plucked string resonance!
         fromPts.set(curPts);
-        const { shift, rev } = alignToBuffer(fromPts, SHAPES[nextSpec.shape].pts, toPts);
+        const { shift, rev } = alignToBuffer(fromPts, SHAPES.trooly.pts, toPts);
+        doneAlignShift = shift;
+        doneAlignRev = rev;
         headPos = rev
           ? ((shift - headPos) % N_PTS + N_PTS) % N_PTS
           : ((headPos - shift) % N_PTS + N_PTS) % N_PTS;
-        activeShape = nextSpec.shape;
-        morphProgress = reducedMotion ? 1 : 0;
+        activeShape = 'trooly';
+        morphProgress = 1;
+        doneSpringVal = reducedMotion ? 1 : 0;
+        doneSpringVel = 0;
+        doneElapsed = reducedMotion ? 99 : 0;
+        doneStartTrail = Math.max(0.18, Math.min(0.45, trail));
+        doneZipHead = headPos;
+        solidMix = reducedMotion ? 1 : 0;
+      } else {
+        if (nextSpec.shape !== activeShape) {
+          fromPts.set(curPts);
+          const { shift, rev } = alignToBuffer(fromPts, SHAPES[nextSpec.shape].pts, toPts);
+          headPos = rev
+            ? ((shift - headPos) % N_PTS + N_PTS) % N_PTS
+            : ((headPos - shift) % N_PTS + N_PTS) % N_PTS;
+          activeShape = nextSpec.shape;
+          morphProgress = reducedMotion ? 1 : 0;
+        }
+        if (next === 'error') errorShakeTime = reducedMotion ? 99 : 0;
       }
-      if (next === 'done') doneSealProgress = reducedMotion ? 1 : 0;
-      if (next === 'error') errorShakeTime = reducedMotion ? 99 : 0;
       displayedState = next;
     };
 
@@ -500,10 +546,16 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
         canvas.height = px;
       }
 
-      // Detect new target state request
+      // Detect new target state request (Done & Error launch immediately into physical choreography!)
       if (cfg.state !== lastRequested) {
         lastRequested = cfg.state;
-        if (reducedMotion || cfg.transitionMode === 'direct' || cfg.state === 'error' || displayedState === 'idle') {
+        if (
+          reducedMotion ||
+          cfg.transitionMode === 'direct' ||
+          cfg.state === 'done' ||
+          cfg.state === 'error' ||
+          displayedState === 'idle'
+        ) {
           queuedState = null;
           setPhase('loop');
           commitState(cfg.state);
@@ -583,29 +635,47 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
       errorMix += (spec.isError - errorMix) * Math.min(1, dt * 11);
 
       if (displayedState === 'done') {
-        doneSealProgress = Math.min(1, doneSealProgress + dt / 0.46);
-        trail += (1.0 - trail) * Math.min(1, dt * 9.5);
-        solidMix += (easeOutCubic(doneSealProgress) - solidMix) * Math.min(1, dt * 10);
+        doneElapsed += dt;
+        // Phase A (0 -> 0.36s): Expressive underdamped spring snaps track elastically back to trooly ∞
+        const subDt = Math.min(dt, 0.03) * 0.5;
+        for (let s = 0; s < 2; s++) {
+          const acc = -9.2 * 9.2 * (doneSpringVal - 1) - 2 * 0.56 * 9.2 * doneSpringVel;
+          doneSpringVel += acc * subDt;
+          doneSpringVal += doneSpringVel * subDt;
+        }
+        for (let i = 0; i < N_PTS * 2; i++) {
+          curPts[i] = fromPts[i] + (toPts[i] - fromPts[i]) * doneSpringVal;
+        }
+        // Two glossy wet-ink fronts race in opposite directions over 0.34s to collide & seal the loop!
+        const zipP = easeOutCubic(Math.min(1, doneElapsed / 0.34));
+        trail = doneStartTrail + (1.0 - doneStartTrail) * zipP;
+        doneZipHead = (doneZipHead + (speed * 0.45 * dt / currentArcLen) * N_PTS) % N_PTS;
+        headPos = doneZipHead;
+        // Exact collision at t = 0.33s seals the entire loop into solid ink
+        solidMix = doneElapsed >= 0.32 ? Math.min(1, (doneElapsed - 0.32) / 0.08) : 0;
       } else {
         trail += (spec.trail - trail) * rate;
         solidMix += (spec.solid - solidMix) * Math.min(1, dt * 8);
-      }
 
-      // 240-pt base morph
-      if (morphProgress < 1) {
-        morphProgress = Math.min(1, morphProgress + dt / morphSec);
-        const m = easeOutCubic(morphProgress);
-        for (let i = 0; i < N_PTS * 2; i++) curPts[i] = fromPts[i] + (toPts[i] - fromPts[i]) * m;
-        let lenSum = 0;
-        for (let i = 0; i < N_PTS; i++) {
-          const j = (i + 1) % N_PTS;
-          lenSum += Math.hypot(curPts[j * 2] - curPts[i * 2], curPts[j * 2 + 1] - curPts[i * 2 + 1]);
+        // Standard 240-pt morph
+        if (morphProgress < 1) {
+          morphProgress = Math.min(1, morphProgress + dt / morphSec);
+          const m = easeOutCubic(morphProgress);
+          for (let i = 0; i < N_PTS * 2; i++) curPts[i] = fromPts[i] + (toPts[i] - fromPts[i]) * m;
+          let lenSum = 0;
+          for (let i = 0; i < N_PTS; i++) {
+            const j = (i + 1) % N_PTS;
+            lenSum += Math.hypot(curPts[j * 2] - curPts[i * 2], curPts[j * 2 + 1] - curPts[i * 2 + 1]);
+          }
+          currentArcLen = lenSum > 10 ? lenSum : 10;
         }
-        currentArcLen = lenSum > 10 ? lenSum : 10;
+
+        if (!reducedMotion) {
+          headPos = (headPos + (speed * dt / currentArcLen) * N_PTS) % N_PTS;
+        }
       }
 
       if (!reducedMotion) {
-        headPos = (headPos + (speed * dt / currentArcLen) * N_PTS) % N_PTS;
         writeClock += dt * speedMul;
       }
 
@@ -614,11 +684,49 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
       curHubX += (tgtHubX - curHubX) * Math.min(1, dt * 10);
       curHubY += (tgtHubY - curHubY) * Math.min(1, dt * 10);
 
-      // Apply Write squash-and-stretch wave & subtle Hub breathing into drawPts
+      // Phase B: Plucked Acoustic Cello-String Resonance triggered by ink-front collision at t = 0.32s!
+      const pluckT = displayedState === 'done' ? doneElapsed - 0.31 : -1;
+      const isPlucking = !reducedMotion && displayedState === 'done' && pluckT > 0 && pluckT < 1.65;
+      let pluckEnv = 0;
+
       const hubScale = 1 - hubCondense * 0.085;
       const hx = curHubX, hy = curHubY;
-      if (squashWeight > 0.005 || hubCondense > 0.005) {
-        // Left-to-right keystroke ripple: left small loop charges (compresses), right big loop hops & stretches!
+      if (isPlucking) {
+        // Expressive multi-mode damped cello-string wave:
+        // Fundamental (4.4 Hz, e^-3.1t -> 4-5 clear graceful oscillations) + 2nd overtone (8.8 Hz, e^-5.4t) + 3rd shimmer (13.2 Hz, e^-8.5t)
+        const ramp = Math.min(1, pluckT / 0.035);
+        const f1 = Math.exp(-3.1 * pluckT) * Math.sin(TAU * 4.4 * pluckT);
+        const f2 = Math.exp(-5.4 * pluckT) * Math.sin(TAU * 8.8 * pluckT + 0.5) * 0.42;
+        const f3 = Math.exp(-8.5 * pluckT) * Math.sin(TAU * 13.2 * pluckT) * 0.18;
+        pluckEnv = ramp * Math.exp(-3.6 * pluckT);
+        const envAmp = 5.2 * pluckEnv;
+        const envPulse = 0.78 + 0.22 * Math.cos(TAU * 4.4 * pluckT);
+        const norms = SHAPES.troolyNormals;
+        const pins = SHAPES.troolyBridgePin;
+        const phases = SHAPES.troolyPhaseU;
+
+        for (let i = 0; i < N_PTS; i++) {
+          const origIdx = doneAlignRev
+            ? (doneAlignShift - i + N_PTS) % N_PTS
+            : (i + doneAlignShift) % N_PTS;
+          const pin = pins[origIdx];
+          const u = phases[origIdx];
+          const nx = norms[origIdx * 2];
+          const ny = norms[origIdx * 2 + 1];
+          // Silky 4.2u peak normal vibration (wide crossing bridge stays rock-steady with zero kink!)
+          const disp = ramp * pin * 4.2 * (f1 + f2 * Math.cos(u) + f3 * Math.cos(2 * u));
+          const bx = curPts[i * 2];
+          const by = curPts[i * 2 + 1];
+          drawPts[i * 2] = bx + nx * disp;
+          drawPts[i * 2 + 1] = by + ny * disp;
+          // Crisp acoustic vibrating-string optical mirage envelope converging smoothly into stillness
+          const envOff = pin * envAmp * envPulse;
+          overtonePtsA[i * 2] = bx + nx * envOff;
+          overtonePtsA[i * 2 + 1] = by + ny * envOff;
+          overtonePtsB[i * 2] = bx - nx * envOff;
+          overtonePtsB[i * 2 + 1] = by - ny * envOff;
+        }
+      } else if (squashWeight > 0.005 || hubCondense > 0.005) {
         const cyc = (writeClock * 0.95) % 1;
         const leftPulse = cyc < 0.42 ? Math.pow(Math.sin(Math.PI * (cyc / 0.42)), 1.35) : 0;
         const rightCyc = (cyc - 0.22 + 1) % 1;
@@ -632,11 +740,9 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
             const isLeft = x < hx;
             const distNorm = Math.min(1, Math.abs(x - hx) / 26);
             if (isLeft) {
-              // Subtle horizontal charge compression + vertical lift on left small loop
               x = hx + (x - hx) * (1 - 0.11 * leftPulse * squashWeight);
               y = hy + (y - hy) * (1 + 0.16 * leftPulse * squashWeight) - 1.3 * leftPulse * distNorm * squashWeight;
             } else {
-              // Expansive elastic bounce on right big loop
               x = hx + (x - hx) * (1 + 0.055 * rightPulse * squashWeight);
               y = hy + (y - hy) * (1 + 0.13 * rightPulse * squashWeight) - 1.8 * rightPulse * distNorm * squashWeight;
             }
@@ -676,10 +782,28 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
 
       if (Math.abs(shakeX) > 1e-4) { ctx.save(); ctx.translate(shakeX, 0); }
 
-      // 1. Guide / Solid Curve
+      // 0. Acoustic string-vibration optical mirage envelope (Done pluck only — fades seamlessly into wire!)
+      if (isPlucking && pluckEnv > 0.025) {
+        const ghostTone = Math.min(0.34, 0.34 * pluckEnv);
+        const ghostColor = lut
+          ? lut[(ghostTone * 255 + 0.5) | 0]
+          : mixDynamicStr(bgRgb, inkRgb, errRgb, errorMix, ghostTone);
+        ctx.strokeStyle = ghostColor;
+        ctx.lineWidth = 1.45 * (0.6 + 0.4 * pluckEnv);
+        for (const buf of [overtonePtsA, overtonePtsB]) {
+          ctx.beginPath();
+          ctx.moveTo(buf[0], buf[1]);
+          for (let i = 1; i < N_PTS; i++) ctx.lineTo(buf[i * 2], buf[i * 2 + 1]);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+
+      // 1. Guide / Solid Curve (with crisp tension shimmer at peak pluck)
       const baseTone = 0.16 * guide * (1 - hubCondense * 0.35);
       const curveTone = baseTone + (1.0 - baseTone) * solidMix;
-      const curveW = guideW + (3.4 - guideW) * solidMix;
+      const pluckWidthBreath = isPlucking ? 0.38 * pluckEnv : 0;
+      const curveW = guideW + (3.4 - guideW) * solidMix + pluckWidthBreath;
 
       ctx.beginPath();
       ctx.moveTo(drawPts[0], drawPts[1]);
@@ -691,10 +815,57 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
       ctx.lineWidth = curveW;
       ctx.stroke();
 
+      // 1b. Glossy Wet-Ink Bidirectional Zip Closure (Done Phase A: 0 -> 0.38s):
+      //     Solid pure ink paints cleanly outward in BOTH directions led by glossy 4.8u tips
+      //     until the two fronts collide head-on at t = 0.33s and pluck the string!
+      if (displayedState === 'done' && !reducedMotion && doneElapsed < 0.40 && solidMix < 0.98) {
+        const zipP = easeOutCubic(Math.min(1, doneElapsed / 0.34));
+        const halfSpan = Math.min(0.5, doneStartTrail * 0.42 + (0.5 - doneStartTrail * 0.42) * zipP);
+        const zipSteps = Math.max(24, Math.round(halfSpan * 2 * (cfg.size <= 28 ? 30 : 64)));
+        const centerIdx = doneZipHead;
+        const fullInkCol = lut ? lut[255] : mixDynamicStr(bgRgb, inkRgb, errRgb, errorMix, 1.0);
+
+        // First draw the crisp solid painted span seamlessly as ONE path (zero seam caps!)
+        ctx.beginPath();
+        for (let i = 0; i <= zipSteps; i++) {
+          const frac = i / zipSteps; // 0 = -halfSpan tip, 1 = +halfSpan tip
+          const sOff = (frac * 2 - 1) * halfSpan * N_PTS;
+          const fIdx = ((centerIdx + sOff) % N_PTS + N_PTS) % N_PTS;
+          const i0 = fIdx | 0;
+          const i1 = (i0 + 1) % N_PTS;
+          const lt = fIdx - i0;
+          const x = drawPts[i0 * 2] + (drawPts[i1 * 2] - drawPts[i0 * 2]) * lt;
+          const y = drawPts[i0 * 2 + 1] + (drawPts[i1 * 2 + 1] - drawPts[i0 * 2 + 1]) * lt;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = fullInkCol;
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+
+        // Add glossy wet-ink droplets leading BOTH advancing fronts (dissolving smoothly upon collision!)
+        const tipFade = Math.max(0, 1 - Math.pow(zipP, 2.2));
+        if (tipFade > 0.02) {
+          const tipR = (3.4 * 0.5) + 1.05 * tipFade;
+          for (const dir of [-1, 1]) {
+            const fIdx = ((centerIdx + dir * halfSpan * N_PTS) % N_PTS + N_PTS) % N_PTS;
+            const i0 = fIdx | 0;
+            const i1 = (i0 + 1) % N_PTS;
+            const lt = fIdx - i0;
+            const tx = drawPts[i0 * 2] + (drawPts[i1 * 2] - drawPts[i0 * 2]) * lt;
+            const ty = drawPts[i0 * 2 + 1] + (drawPts[i1 * 2 + 1] - drawPts[i0 * 2 + 1]) * lt;
+            ctx.beginPath();
+            ctx.arc(tx, ty, tipR, 0, TAU);
+            ctx.fillStyle = fullInkCol;
+            ctx.fill();
+          }
+        }
+      }
+
       // 2. Silky Opaque-Mixed Liquid-Mercury Head(s) — Tonal-Interleaved Rendering:
       //    Advances all active heads together from s=0 (faint tail) -> s=1 (bright 100% head)
       //    so a faint tail can NEVER paint over or occlude a bright head even at a curve crossing!
-      const effBase = (1 - solidMix) * (1 - hubCondense * 0.88);
+      const effBase = displayedState === 'done' ? 0 : (1 - solidMix) * (1 - hubCondense * 0.88);
       const maxSteps = cfg.size <= 28 ? 28 : cfg.size <= 48 ? 44 : 76;
 
       if (effBase > 0.01 && trail > 0.01) {

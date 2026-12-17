@@ -545,7 +545,7 @@
         code:     { kicker: '3-LOOP CHAIN · 4-BEAT SYMMETRIC ESCAPEMENT', title: 'Code · 编码与精密执行', desc: '水平三环无穷链 + 4 拍五次方（6t⁵-15t⁴+10t³）180° 中心对称同步跃迁：双星永远镜像分立、绝不碰撞遮挡，利落呈现精密工程节拍。' },
         parallel: { kicker: 'SYMMETRIC ∞ · 3 EQUIDISTANT BEADS', title: 'Parallel · 多工具并发', desc: '平滑舒展为均衡对称双纽线，3 颗相隔 120° 的敏捷短水银珠以 104 u/s 并发追逐，用「1→2→3 珠」数量梯度直观区分并发度。' },
         waiting:  { kicker: 'CASSINI PEANUT · 26 U/S · GUIDE 60%', title: 'Wait · 等待确认', desc: '交叉腰部柔和松开为温润水平卡西尼花生环，导轨淡至 60%，42% 柔和长尾以 26 u/s 缓缓滑行守候。' },
-        done:     { kicker: 'TRAIL SEAL 100% · CANONICAL TROOLY ∞', title: 'Done · 完成闭合', desc: '丝滑收束回 trooly 非对称无穷大，水银流光顺势拉满 100% 无缝闭合为纤细纯墨原标（零对勾）。' },
+        done:     { kicker: 'WET INK ZIP · PLUCKED STRING HARMONIC SETTLE', title: 'Done · 双向合墨与拨弦余韵归寂', desc: '轨道以二阶欠阻尼弹簧弹性折回 trooly ∞，同时湿墨从流光处双向疾驰合拢；闭合瞬间以交叉点为琴桥触发多阶阻尼拨弦共振（含极细振弦视觉余像），余韵渐息归于绝对静止。' },
         error:    { kicker: 'DAMPED SHAKE · SOLE RESTRAINED CRIMSON', title: 'Error · 异常微震', desc: '停驻回 trooly 非对称无穷大，叠加一次精准阻尼横震（1.6·sin(14πt)·e^(-7t)）并切换为体系唯一的克制绯红（零叉号）。' },
       };
 
@@ -638,6 +638,23 @@
         const trooly = resampleToF32(rx, ry, M, N_PTS);
         const hubX = trooly.pts[0], hubY = trooly.pts[1];
 
+        // Precompute outward normals & crossing-bridge pin weights for plucked-string Done resonance
+        const troolyNormals = new Float32Array(N_PTS * 2);
+        const troolyBridgePin = new Float32Array(N_PTS);
+        const troolyPhaseU = new Float32Array(N_PTS);
+        for (let i = 0; i < N_PTS; i++) {
+          const prev = (i - 1 + N_PTS) % N_PTS, next = (i + 1) % N_PTS;
+          const tx = trooly.pts[next * 2] - trooly.pts[prev * 2];
+          const ty = trooly.pts[next * 2 + 1] - trooly.pts[prev * 2 + 1];
+          const tl = Math.hypot(tx, ty) || 1;
+          troolyNormals[i * 2] = -ty / tl;
+          troolyNormals[i * 2 + 1] = tx / tl;
+          const distCross = Math.hypot(trooly.pts[i * 2] - hubX, trooly.pts[i * 2 + 1] - hubY);
+          const pin = Math.min(1, distCross / 15.0);
+          troolyBridgePin[i] = pin * pin * (3 - 2 * pin) * (trooly.pts[i * 2] < hubX ? 0.72 : 1.0);
+          troolyPhaseU[i] = (i / N_PTS) * TAU;
+        }
+
         // 2. Balanced Symmetric Infinity (Parallel 3-bead)
         for (let i = 0; i < M; i++) {
           const u = Math.PI - (i / M) * TAU;
@@ -665,7 +682,7 @@
         }
         const cassini_peanut = resampleToF32(rx, ry, M, N_PTS);
 
-        return { trooly, sym_inf, chain3, cassini_peanut, hubX, hubY };
+        return { trooly, sym_inf, chain3, cassini_peanut, hubX, hubY, troolyNormals, troolyBridgePin, troolyPhaseU };
       }
 
       const SHAPES = buildShapes();
@@ -747,7 +764,13 @@
           toPts: new Float32Array(base),
           curPts: new Float32Array(base),
           drawPts: new Float32Array(base),
+          overtonePtsA: new Float32Array(base),
+          overtonePtsB: new Float32Array(base),
           morphProgress: 1,
+          doneSpringVal: 1,
+          doneSpringVel: 0,
+          doneAlignShift: 0,
+          doneAlignRev: false,
           currentArcLen: SHAPES[initSpec.shape].totalLen,
 
           speed: initSpec.speed,
@@ -764,7 +787,11 @@
 
           headPos: 0,
           writeClock: 0,
-          doneSealProgress: initialState === 'done' ? 1 : 0,
+          doneElapsed: initialState === 'done' ? 99 : 0,
+          doneStartTrail: 0.28,
+          doneZipHead: 0,
+          isPlucking: false,
+          pluckEnv: 0,
           errorShakeTime: 99,
           shakeX: 0,
           canvases: [],
@@ -778,21 +805,37 @@
 
           _commit(next, forceReplay = false) {
             const nextSpec = STATE_SPECS[next];
-            if (nextSpec.shape !== this.activeShape || (forceReplay && next === 'done')) {
-              const origin = forceReplay && next === 'done' ? SHAPES.chain3.pts : this.curPts;
+            if (next === 'done') {
+              // Unified elastic spring track return + wet ink bidirectional zip + plucked string resonance
+              const origin = forceReplay ? SHAPES.chain3.pts : this.curPts;
               this.fromPts.set(origin);
-              const { shift, rev } = alignToBuffer(this.fromPts, SHAPES[nextSpec.shape].pts, this.toPts);
+              const { shift, rev } = alignToBuffer(this.fromPts, SHAPES.trooly.pts, this.toPts);
+              this.doneAlignShift = shift;
+              this.doneAlignRev = rev;
               this.headPos = rev
                 ? ((shift - this.headPos) % N_PTS + N_PTS) % N_PTS
                 : ((this.headPos - shift) % N_PTS + N_PTS) % N_PTS;
-              this.activeShape = nextSpec.shape;
-              this.morphProgress = 0;
+              this.activeShape = 'trooly';
+              this.morphProgress = 1;
+              this.doneSpringVal = 0;
+              this.doneSpringVel = 0;
+              this.doneElapsed = 0;
+              this.doneStartTrail = forceReplay ? 0.24 : Math.max(0.18, Math.min(0.45, this.trail));
+              this.doneZipHead = this.headPos;
+              this.solidMix = 0;
+              if (forceReplay) this.speed = 70;
+            } else {
+              if (nextSpec.shape !== this.activeShape) {
+                this.fromPts.set(this.curPts);
+                const { shift, rev } = alignToBuffer(this.fromPts, SHAPES[nextSpec.shape].pts, this.toPts);
+                this.headPos = rev
+                  ? ((shift - this.headPos) % N_PTS + N_PTS) % N_PTS
+                  : ((this.headPos - shift) % N_PTS + N_PTS) % N_PTS;
+                this.activeShape = nextSpec.shape;
+                this.morphProgress = 0;
+              }
+              if (next === 'error') this.errorShakeTime = 0;
             }
-            if (next === 'done') {
-              this.doneSealProgress = 0;
-              if (forceReplay) { this.solidMix = 0; this.trail = 0.28; this.speed = 65; }
-            }
-            if (next === 'error') this.errorShakeTime = 0;
             this.displayedState = next;
           },
 
@@ -819,7 +862,7 @@
 
           setState(next, forceReplay = false) {
             if (next === this.displayedState && !this.queuedState && !forceReplay) return;
-            if (transitionMode === 'direct' || forceReplay || next === 'error' || this.displayedState === 'idle') {
+            if (transitionMode === 'direct' || forceReplay || next === 'done' || next === 'error' || this.displayedState === 'idle') {
               this.queuedState = null;
               this.hubCondense = 0;
               this._setPhase('loop');
@@ -893,37 +936,77 @@
             this.errorMix += (spec.isError - this.errorMix) * Math.min(1, dt * 11);
 
             if (this.displayedState === 'done') {
-              this.doneSealProgress = Math.min(1, this.doneSealProgress + dt / 0.46);
-              this.trail += (1.0 - this.trail) * Math.min(1, dt * 9.5);
-              this.solidMix += (easeOutCubic(this.doneSealProgress) - this.solidMix) * Math.min(1, dt * 10);
+              this.doneElapsed += dt;
+              const subDt = Math.min(dt, 0.03) * 0.5;
+              for (let s = 0; s < 2; s++) {
+                const acc = -9.2 * 9.2 * (this.doneSpringVal - 1) - 2 * 0.56 * 9.2 * this.doneSpringVel;
+                this.doneSpringVel += acc * subDt;
+                this.doneSpringVal += this.doneSpringVel * subDt;
+              }
+              const fp = this.fromPts, tp = this.toPts, cp = this.curPts;
+              for (let i = 0; i < N_PTS * 2; i++) cp[i] = fp[i] + (tp[i] - fp[i]) * this.doneSpringVal;
+
+              const zipP = easeOutCubic(Math.min(1, this.doneElapsed / 0.34));
+              this.trail = this.doneStartTrail + (1.0 - this.doneStartTrail) * zipP;
+              this.doneZipHead = (this.doneZipHead + (this.speed * 0.45 * dt / this.currentArcLen) * N_PTS) % N_PTS;
+              this.headPos = this.doneZipHead;
+              this.solidMix = this.doneElapsed >= 0.32 ? Math.min(1, (this.doneElapsed - 0.32) / 0.08) : 0;
             } else {
               this.trail += (spec.trail - this.trail) * rate;
               this.solidMix += (spec.solid - this.solidMix) * Math.min(1, dt * 8);
-            }
 
-            if (this.morphProgress < 1) {
-              this.morphProgress = Math.min(1, this.morphProgress + dt / Math.max(0.05, tuning.morphMs * 0.001));
-              const m = easeOutCubic(this.morphProgress);
-              const fp = this.fromPts, tp = this.toPts, cp = this.curPts;
-              for (let i = 0; i < N_PTS * 2; i++) cp[i] = fp[i] + (tp[i] - fp[i]) * m;
-              let lenSum = 0;
-              for (let i = 0; i < N_PTS; i++) {
-                const j = (i + 1) % N_PTS;
-                lenSum += Math.hypot(cp[j * 2] - cp[i * 2], cp[j * 2 + 1] - cp[i * 2 + 1]);
+              if (this.morphProgress < 1) {
+                this.morphProgress = Math.min(1, this.morphProgress + dt / Math.max(0.05, tuning.morphMs * 0.001));
+                const m = easeOutCubic(this.morphProgress);
+                const fp = this.fromPts, tp = this.toPts, cp = this.curPts;
+                for (let i = 0; i < N_PTS * 2; i++) cp[i] = fp[i] + (tp[i] - fp[i]) * m;
+                let lenSum = 0;
+                for (let i = 0; i < N_PTS; i++) {
+                  const j = (i + 1) % N_PTS;
+                  lenSum += Math.hypot(cp[j * 2] - cp[i * 2], cp[j * 2 + 1] - cp[i * 2 + 1]);
+                }
+                this.currentArcLen = lenSum > 10 ? lenSum : 10;
               }
-              this.currentArcLen = lenSum > 10 ? lenSum : 10;
-            }
 
-            this.headPos = (this.headPos + (this.speed * dt / this.currentArcLen) * N_PTS) % N_PTS;
+              this.headPos = (this.headPos + (this.speed * dt / this.currentArcLen) * N_PTS) % N_PTS;
+            }
             this.writeClock += dt * tuning.speedScale;
 
             const [thx, thy] = hubForShape(this.activeShape);
             this.curHubX += (thx - this.curHubX) * Math.min(1, dt * 10);
             this.curHubY += (thy - this.curHubY) * Math.min(1, dt * 10);
 
+            const pluckT = this.displayedState === 'done' ? this.doneElapsed - 0.31 : -1;
+            this.isPlucking = this.displayedState === 'done' && pluckT > 0 && pluckT < 1.65;
+            this.pluckEnv = 0;
+
             const hx = this.curHubX, hy = this.curHubY;
             const hubScale = 1 - this.hubCondense * 0.085;
-            if (this.squashWeight > 0.005 || this.hubCondense > 0.005) {
+            if (this.isPlucking) {
+              const ramp = Math.min(1, pluckT / 0.035);
+              const f1 = Math.exp(-3.1 * pluckT) * Math.sin(TAU * 4.4 * pluckT);
+              const f2 = Math.exp(-5.4 * pluckT) * Math.sin(TAU * 8.8 * pluckT + 0.5) * 0.42;
+              const f3 = Math.exp(-8.5 * pluckT) * Math.sin(TAU * 13.2 * pluckT) * 0.18;
+              this.pluckEnv = ramp * Math.exp(-3.6 * pluckT);
+              const envAmp = 5.2 * this.pluckEnv;
+              const envBeat = 0.78 + 0.22 * Math.cos(TAU * 4.4 * pluckT);
+              const norms = SHAPES.troolyNormals, pins = SHAPES.troolyBridgePin, phases = SHAPES.troolyPhaseU;
+              const cp = this.curPts, dp = this.drawPts, oa = this.overtonePtsA, ob = this.overtonePtsB;
+              const sh = this.doneAlignShift, rv = this.doneAlignRev;
+
+              for (let i = 0; i < N_PTS; i++) {
+                const origIdx = rv ? (sh - i + N_PTS) % N_PTS : (i + sh) % N_PTS;
+                const pin = pins[origIdx], u = phases[origIdx];
+                const nx = norms[origIdx * 2], ny = norms[origIdx * 2 + 1];
+                const disp = ramp * pin * 4.2 * (f1 + f2 * Math.cos(u) + f3 * Math.cos(2 * u));
+                const bx = cp[i * 2], by = cp[i * 2 + 1];
+                dp[i * 2] = bx + nx * disp;
+                dp[i * 2 + 1] = by + ny * disp;
+                const eo = pin * envAmp * envBeat;
+                oa[i * 2] = bx + nx * eo; oa[i * 2 + 1] = by + ny * eo;
+                ob[i * 2] = bx - nx * eo; ob[i * 2 + 1] = by - ny * eo;
+              }
+            } else if (this.squashWeight > 0.005 || this.hubCondense > 0.005) {
               const cyc = (this.writeClock * 0.95) % 1;
               const lPulse = cyc < 0.42 ? Math.pow(Math.sin(Math.PI * (cyc / 0.42)), 1.35) : 0;
               const rCyc = (cyc - 0.22 + 1) % 1;
@@ -980,10 +1063,24 @@
             for (let i = 1; i < N_PTS; i++) guidePath.lineTo(dp[i * 2], dp[i * 2 + 1]);
             guidePath.closePath();
 
+            let overtonePathA = null, overtonePathB = null;
+            if (this.isPlucking && this.pluckEnv > 0.025) {
+              const oa = this.overtonePtsA, ob = this.overtonePtsB;
+              overtonePathA = new Path2D();
+              overtonePathA.moveTo(oa[0], oa[1]);
+              for (let i = 1; i < N_PTS; i++) overtonePathA.lineTo(oa[i * 2], oa[i * 2 + 1]);
+              overtonePathA.closePath();
+              overtonePathB = new Path2D();
+              overtonePathB.moveTo(ob[0], ob[1]);
+              for (let i = 1; i < N_PTS; i++) overtonePathB.lineTo(ob[i * 2], ob[i * 2 + 1]);
+              overtonePathB.closePath();
+            }
+
             const baseTone = 0.16 * this.guide * (1 - this.hubCondense * 0.35);
             const curveTone = baseTone + (1.0 - baseTone) * this.solidMix;
-            const curveW = gw + (3.4 - gw) * this.solidMix;
-            const effBase = (1 - this.solidMix) * (1 - this.hubCondense * 0.88);
+            const pluckWidthBreath = this.isPlucking ? 0.38 * this.pluckEnv : 0;
+            const curveW = gw + (3.4 - gw) * this.solidMix + pluckWidthBreath;
+            const effBase = this.displayedState === 'done' ? 0 : (1 - this.solidMix) * (1 - this.hubCondense * 0.88);
             const hasShake = Math.abs(this.shakeX) > 1e-4;
             const rawU = this.headPos / N_PTS;
             const primaryU = this.beatWeight > 0.02
@@ -1006,11 +1103,60 @@
 
               if (hasShake) { ctx.save(); ctx.translate(this.shakeX, 0); }
 
+              if (overtonePathA) {
+                const ghostTone = Math.min(0.34, 0.34 * this.pluckEnv);
+                ctx.strokeStyle = lut
+                  ? lut[(ghostTone * 255 + 0.5) | 0]
+                  : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, ghostTone);
+                ctx.lineWidth = 1.45 * (0.6 + 0.4 * this.pluckEnv);
+                ctx.stroke(overtonePathA);
+                ctx.stroke(overtonePathB);
+              }
+
               ctx.strokeStyle = lut
                 ? lut[(curveTone * 255 + 0.5) | 0]
                 : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, curveTone);
               ctx.lineWidth = curveW;
               ctx.stroke(guidePath);
+
+              // Glossy Wet-Ink Bidirectional Zip Closure (Done Phase A: 0 -> 0.38s)
+              if (this.displayedState === 'done' && this.doneElapsed < 0.40 && this.solidMix < 0.98) {
+                const zipP = easeOutCubic(Math.min(1, this.doneElapsed / 0.34));
+                const halfSpan = Math.min(0.5, this.doneStartTrail * 0.42 + (0.5 - this.doneStartTrail * 0.42) * zipP);
+                const zipSteps = Math.max(22, Math.round(halfSpan * 2 * item.maxSteps));
+                const centerIdx = this.doneZipHead;
+                const fullInkCol = lut ? lut[255] : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, 1.0);
+
+                ctx.beginPath();
+                for (let i = 0; i <= zipSteps; i++) {
+                  const frac = i / zipSteps;
+                  const sOff = (frac * 2 - 1) * halfSpan * N_PTS;
+                  const fIdx = ((centerIdx + sOff) % N_PTS + N_PTS) % N_PTS;
+                  const i0 = fIdx | 0, i1 = (i0 + 1) % N_PTS, lt = fIdx - i0;
+                  const x = dp[i0 * 2] + (dp[i1 * 2] - dp[i0 * 2]) * lt;
+                  const y = dp[i0 * 2 + 1] + (dp[i1 * 2 + 1] - dp[i0 * 2 + 1]) * lt;
+                  if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = fullInkCol;
+                ctx.lineWidth = 3.4;
+                ctx.stroke();
+
+                const tipFade = Math.max(0, 1 - Math.pow(zipP, 2.2));
+                if (tipFade > 0.02) {
+                  const tipR = 1.7 + 1.05 * tipFade;
+                  for (let d = 0; d < 2; d++) {
+                    const dir = d === 0 ? -1 : 1;
+                    const fIdx = ((centerIdx + dir * halfSpan * N_PTS) % N_PTS + N_PTS) % N_PTS;
+                    const i0 = fIdx | 0, i1 = (i0 + 1) % N_PTS, lt = fIdx - i0;
+                    const tx = dp[i0 * 2] + (dp[i1 * 2] - dp[i0 * 2]) * lt;
+                    const ty = dp[i0 * 2 + 1] + (dp[i1 * 2 + 1] - dp[i0 * 2 + 1]) * lt;
+                    ctx.beginPath();
+                    ctx.arc(tx, ty, tipR, 0, TAU);
+                    ctx.fillStyle = fullInkCol;
+                    ctx.fill();
+                  }
+                }
+              }
 
               if (effBase > 0.01 && this.trail > 0.01) {
                 // Tonal-interleaved multi-head rendering: all heads draw from s=0 (faint tail)
