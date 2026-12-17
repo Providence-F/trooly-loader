@@ -167,32 +167,102 @@
     .fam-stage { height: 64px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
     .fam-desc { font-size: 12px; color: var(--ink-2); line-height: 1.55; }
 
-    /* Real Agent Turn */
+    /* Real Agent Window (Fixed-Height Viewport — Zero Page Jitter!) */
     .turn-card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 24px 26px 22px; contain: layout style;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      height: 500px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      contain: layout style size;
     }
-    .turn-prompt {
-      font-size: 14px; font-weight: 500; color: var(--ink);
-      padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+
+    .turn-header {
+      flex-shrink: 0;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
     }
-    .turn-log { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+
+    .turn-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .turn-dots {
+      display: inline-flex;
+      gap: 5px;
+    }
+
+    .turn-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--border-strong);
+    }
+
+    .turn-header-sub {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--ink-3);
+    }
+
+    .turn-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 22px 26px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      scroll-behavior: smooth;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: var(--surface-muted);
+      color: var(--ink);
+      font-size: 13.5px;
+      line-height: 1.55;
+      padding: 10px 15px;
+      border-radius: 14px 14px 4px 14px;
+      max-width: 78%;
+    }
+
+    .msg-agent {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 92%;
+    }
+
+    .turn-log { display: flex; flex-direction: column; gap: 2px; }
     .step-line {
-      font-size: 13.5px; color: var(--ink-2); display: flex; align-items: baseline;
-      justify-content: space-between; gap: 12px; overflow: hidden;
+      font-size: 13px; color: var(--ink-2); display: flex; align-items: baseline;
+      justify-content: space-between; gap: 16px; overflow: hidden;
       max-height: 0; opacity: 0; padding: 0;
-      transition: max-height 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, padding 300ms ease;
+      transition: max-height 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, padding 260ms ease;
     }
-    .step-line.shown { max-height: 36px; opacity: 1; padding: 4px 0; }
+    .step-line.shown { max-height: 32px; opacity: 1; padding: 3px 0; }
     .step-line.is-error { color: var(--error); }
-    .step-diff { margin-left: 8px; font-size: 12px; }
+    .step-diff { margin-left: 8px; font-size: 11.5px; }
     .diff-add { color: var(--diff-add); }
     .diff-del { color: var(--diff-del); margin-left: 4px; }
-    .step-dur { font-size: 12px; color: var(--ink-3); flex-shrink: 0; }
+    .step-dur { font-size: 11.5px; color: var(--ink-3); flex-shrink: 0; }
 
-    .live-status { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 0; }
-    .live-label { font-size: 14.5px; font-weight: 500; color: var(--ink); }
+    .live-status { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 0; }
+    .live-label { font-size: 14px; font-weight: 500; color: var(--ink); }
     .live-label.shimmer {
       background: linear-gradient(90deg, var(--shimmer-lo) 0%, var(--shimmer-lo) 36%, var(--shimmer-hi) 50%, var(--shimmer-lo) 64%, var(--shimmer-lo) 100%);
       background-size: 240% 100%; -webkit-background-clip: text; background-clip: text;
@@ -200,22 +270,73 @@
     }
     .live-label.is-error { color: var(--error); background: none; -webkit-text-fill-color: currentColor; animation: none; }
     @keyframes statusShimmer { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
-    .live-time { font-size: 12.5px; color: var(--ink-3); margin-left: 2px; }
+    .live-time { font-size: 12px; color: var(--ink-3); margin-left: 2px; }
+
+    .agent-reply {
+      margin-top: 8px;
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: var(--ink);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 280ms ease, transform 280ms ease;
+      display: none;
+    }
+    .agent-reply.visible {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .agent-reply code {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 12px;
+      background: var(--surface-muted);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    /* Bottom Dock inside Fixed Window (Approval floats cleanly above Composer without resizing outer card!) */
+    .turn-dock {
+      position: relative;
+      flex-shrink: 0;
+      padding: 0 20px 18px;
+      background: var(--surface);
+    }
 
     .approval-wrap {
-      overflow: hidden; max-height: 0; opacity: 0; transform: translateY(16px);
-      transition: max-height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1), margin 320ms ease;
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: calc(100% + 8px);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 240ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 10;
     }
-    .approval-wrap.open { max-height: 220px; opacity: 1; transform: translateY(0); margin-top: 14px; }
-    .approval-wrap.closing { transition-duration: 220ms; }
-    .approval-card { border: 1px solid var(--border-strong); background: var(--bg); border-radius: 12px; padding: 15px 16px; }
-    .approval-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-    .approval-body { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; margin-bottom: 12px; }
+    .approval-wrap.open {
+      pointer-events: auto;
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .approval-wrap.closing { transition-duration: 200ms; }
+    .approval-card {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: 13px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px -12px rgba(18, 25, 38, 0.16);
+    }
+    [data-theme="dark"] .approval-card {
+      box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.65);
+    }
+    .approval-title { font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .approval-body { font-size: 12.5px; color: var(--ink-2); line-height: 1.55; margin-bottom: 11px; }
     .approval-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
     .composer {
-      margin-top: 14px; display: flex; align-items: center; gap: 10px;
-      border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 8px 10px 8px 14px;
+      display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 9px 10px 9px 14px;
     }
     .composer-input { flex: 1; border: none; background: transparent; color: var(--ink); font-size: 13px; font-family: inherit; outline: none; }
     .composer-input::placeholder { color: var(--ink-3); }
@@ -335,39 +456,55 @@
     <section class="family-grid" id="family-grid"></section>
 
     <div class="section-kicker">
-      <span>真实 Agent 回合体验（串联 Think → Search → Code → Parallel → Error → Write → Wait → Done）</span>
-      <span class="mono">LIVE 30PX INLINE LOADER</span>
+      <span>真实 Agent 对话窗口实景（固定 500px 独立视口 · 零页面抖动）</span>
+      <span class="mono">FIXED VIEWPORT · LIVE 30PX LOADER</span>
     </div>
     <section class="turn-card">
-      <div class="turn-prompt">
-        <span>排查订单导出超时，检索慢查询索引、并发验证修复并输出报告。</span>
+      <div class="turn-header">
+        <div class="turn-header-left">
+          <span class="turn-dots"><span></span><span></span><span></span></span>
+          <span>trooly Workspace</span>
+          <span class="turn-header-sub mono">session · order-export-fix</span>
+        </div>
         <button id="btn-turn-toggle" class="chip" type="button">▶ 运行回合演示</button>
       </div>
 
-      <div id="turn-log" class="turn-log"></div>
+      <div id="turn-viewport" class="turn-viewport">
+        <div class="msg-user">排查订单导出超时，检索慢查询索引、并发验证修复并输出报告。</div>
 
-      <div class="live-status">
-        <div id="turn-loader-slot" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"></div>
-        <span id="turn-label" class="live-label shimmer">Thinking through the export timeout…</span>
-        <span id="turn-timer" class="live-time mono">0.0s</span>
-      </div>
+        <div class="msg-agent">
+          <div id="turn-log" class="turn-log"></div>
 
-      <div id="approval-wrap" class="approval-wrap">
-        <div class="approval-card">
-          <div class="approval-title">需要确认：新增复合游标索引并执行回归测试</div>
-          <div class="approval-body">
-            已通过并行查询确认缺失 <code>(workspace_id, created_at)</code> 游标索引。确认后将提交迁移脚本并生成最终优化报告。
+          <div class="live-status">
+            <div id="turn-loader-slot" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"></div>
+            <span id="turn-label" class="live-label shimmer">Thinking through the export timeout…</span>
+            <span id="turn-timer" class="live-time mono">0.0s</span>
           </div>
-          <div class="approval-actions">
-            <button id="btn-reject" class="chip" type="button">Reject</button>
-            <button id="btn-approve" class="chip active" type="button">Approve</button>
+
+          <div id="agent-reply" class="agent-reply">
+            已完成订单导出超时修复：为 <code>orders</code> 表补充复合游标索引 <code>(workspace_id, created_at)</code> 并将偏移分页重构为游标分页，<code>order_export_service.ts</code> 的 18 项导出回归测试全部通过，p99 导出耗时由 12.4s 降至 340ms。
           </div>
         </div>
       </div>
 
-      <div class="composer">
-        <input id="composer-input" class="composer-input" type="text" placeholder="Add to the queue" readonly />
-        <button id="composer-btn" class="composer-btn" type="button">Stop</button>
+      <div class="turn-dock">
+        <div id="approval-wrap" class="approval-wrap">
+          <div class="approval-card">
+            <div class="approval-title">需要确认：新增复合游标索引并执行回归测试</div>
+            <div class="approval-body">
+              已通过并行查询确认缺失 <code>(workspace_id, created_at)</code> 游标索引。确认后将提交迁移脚本并生成最终优化报告。
+            </div>
+            <div class="approval-actions">
+              <button id="btn-reject" class="chip" type="button">Reject</button>
+              <button id="btn-approve" class="chip active" type="button">Approve</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer">
+          <input id="composer-input" class="composer-input" type="text" placeholder="Add to the queue" readonly />
+          <button id="composer-btn" class="composer-btn" type="button">Stop</button>
+        </div>
       </div>
     </section>
   </div>
@@ -1077,8 +1214,10 @@
         document.getElementById('s-sp').value = 1.0; document.getElementById('v-sp').textContent = '1.0×';
       });
 
-      // Full-Lifecycle Agent Turn Simulator (exercises EVERY corner-dots grammar!)
+      // Full-Lifecycle Agent Turn Simulator inside Fixed-Height Viewport (Zero Layout Shift!)
+      const elViewport = document.getElementById('turn-viewport');
       const elLog = document.getElementById('turn-log');
+      const elReply = document.getElementById('agent-reply');
       const elTurnLabel = document.getElementById('turn-label');
       const elTurnTimer = document.getElementById('turn-timer');
       const elApproval = document.getElementById('approval-wrap');
@@ -1117,7 +1256,10 @@
         const diff = opts.diff ? `<span class="step-diff mono"><span class="diff-add">+${opts.diff[0]}</span><span class="diff-del">−${opts.diff[1]}</span></span>` : '';
         row.innerHTML = `<span>${text}${diff}</span><span class="step-dur mono">${dur.toFixed(1)}s</span>`;
         elLog.appendChild(row);
-        requestAnimationFrame(() => row.classList.add('shown'));
+        requestAnimationFrame(() => {
+          row.classList.add('shown');
+          elViewport.scrollTop = elViewport.scrollHeight;
+        });
       }
 
       function setTurnLive(st, label, shimmer = true, isErr = false) {
@@ -1152,6 +1294,7 @@
         turnRunning = true;
         waitingApproval = false;
         elLog.innerHTML = '';
+        elReply.classList.remove('visible');
         elApproval.classList.remove('open', 'closing');
         elCompInput.placeholder = 'Add to the queue';
         elCompBtn.textContent = 'Stop';
@@ -1200,6 +1343,8 @@
         turnTimers.push(setTimeout(() => {
           appendStep('Wrote performance summary and verified 18/18 tests', (performance.now() - stepStart) / 1000);
           setTurnLive('done', `Worked for ${((performance.now() - turnStart) / 1000).toFixed(1)}s`, false, false);
+          elReply.classList.add('visible');
+          requestAnimationFrame(() => { elViewport.scrollTop = elViewport.scrollHeight; });
           stopTurn();
         }, 5200));
       }
