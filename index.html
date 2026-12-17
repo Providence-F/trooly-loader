@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="trooly Agent Loader — Horizontal Lemniscate Family with Liquid-Mercury Opaque-Mix Canvas Rendering" />
+  <meta name="description" content="trooly Agent Loader — kubai Liquid-Mercury Craft × corner-dots Seam-Hub & Multi-State Grammar" />
   <title>trooly — Agent Loader</title>
   <style>
     :root {
@@ -55,49 +55,29 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .wrap {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 28px 24px 88px;
-    }
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 28px 24px 88px; }
 
     .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-bottom: 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
     }
-
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
     .brand-tag { font-size: 11px; color: var(--ink-3); border: 1px solid var(--border); padding: 2px 9px; border-radius: 999px; }
     .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .chip {
-      appearance: none;
-      background: var(--surface);
-      color: var(--ink-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 500;
-      font-family: inherit;
-      cursor: pointer;
+      appearance: none; background: var(--surface); color: var(--ink-2);
+      border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+      font-size: 12px; font-weight: 500; font-family: inherit; cursor: pointer;
       transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
     }
     .chip:hover { color: var(--ink); border-color: var(--border-strong); }
     .chip.active { background: var(--ink); color: var(--surface); border-color: transparent; }
 
     .tuning-drawer {
-      display: none;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      margin-bottom: 20px;
+      display: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; margin-bottom: 20px;
     }
     .tuning-drawer.open { display: block; }
     .tuning-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
@@ -110,139 +90,98 @@
     input[type="range"] { width: 100%; accent-color: var(--ink); cursor: pointer; }
 
     .stage-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      overflow: hidden;
-      margin-bottom: 24px;
-      contain: layout style;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; overflow: hidden; margin-bottom: 24px; contain: layout style;
     }
-
     .hero-arena {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 54px 24px 36px;
-      min-height: 288px;
+      position: relative; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 54px 24px 36px; min-height: 292px;
     }
-
-    .hero-kicker { position: absolute; top: 18px; left: 20px; font-size: 11px; color: var(--ink-3); letter-spacing: 0.04em; text-transform: uppercase; }
+    .hero-left {
+      position: absolute; top: 18px; left: 20px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .hero-kicker { font-size: 11px; color: var(--ink-3); letter-spacing: 0.04em; text-transform: uppercase; }
+    .phase-pill {
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: var(--surface-muted); color: var(--ink-2); border: 1px solid var(--border);
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .phase-pill.trans { background: var(--ink); color: var(--surface); border-color: transparent; }
     .hero-right { position: absolute; top: 16px; right: 18px; }
-    .hero-slot { width: 116px; height: 116px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
-    .hero-title { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 5px; text-align: center; }
-    .hero-desc { font-size: 13px; color: var(--ink-2); text-align: center; max-width: 500px; line-height: 1.6; }
 
+    .hero-slot { width: 116px; height: 116px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .hero-title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 5px; text-align: center; }
+    .hero-desc { font-size: 13px; color: var(--ink-2); text-align: center; max-width: 540px; line-height: 1.6; }
+
+    /* 9-State Dock */
     .state-bar {
-      border-top: 1px solid var(--border);
-      padding: 14px 16px;
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 7px;
+      border-top: 1px solid var(--border); padding: 14px 16px;
+      display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px;
     }
-    @media (max-width: 720px) { .state-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 860px) { .state-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
     .state-btn {
-      appearance: none;
-      border: 1px solid transparent;
-      background: var(--surface-muted);
-      color: var(--ink-2);
-      border-radius: 10px;
-      padding: 9px 11px;
-      text-align: left;
-      cursor: pointer;
-      font-family: inherit;
+      appearance: none; border: 1px solid transparent; background: var(--surface-muted);
+      color: var(--ink-2); border-radius: 10px; padding: 8px 9px; text-align: left;
+      cursor: pointer; font-family: inherit;
       transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
+      display: flex; flex-direction: column; gap: 2px;
     }
     .state-btn:hover { color: var(--ink); border-color: var(--border-strong); }
     .state-btn.active { background: var(--ink); color: var(--surface); border-color: transparent; }
     .state-btn[data-state="error"].active { background: var(--error); color: #ffffff; }
-    .sb-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
-    .sb-k { font-size: 10px; opacity: 0.48; }
-    .sb-zh { font-size: 11px; opacity: 0.72; }
+    .sb-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; }
+    .sb-k { font-size: 9.5px; opacity: 0.48; }
+    .sb-zh { font-size: 10.5px; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .size-strip {
-      border-top: 1px solid var(--border);
-      padding: 16px 24px 18px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      border-top: 1px solid var(--border); padding: 16px 24px 18px;
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     .size-item { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 54px; }
     .size-box { height: 68px; display: flex; align-items: center; justify-content: center; }
     .size-lbl { font-size: 11px; color: var(--ink-3); }
 
     .section-kicker {
-      font-size: 11.5px;
-      font-weight: 500;
-      color: var(--ink-3);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin: 28px 0 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      font-size: 11.5px; font-weight: 500; color: var(--ink-3); letter-spacing: 0.04em;
+      text-transform: uppercase; margin: 28px 0 12px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
     }
 
+    /* 6-State Active Grammar Grid */
     .family-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    @media (max-width: 720px) { .family-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 780px) { .family-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .family-grid { grid-template-columns: 1fr; } }
 
     .fam-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      cursor: pointer;
-      transition: border-color 150ms ease, transform 150ms ease;
-      contain: layout style;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px; cursor: pointer;
+      transition: border-color 150ms ease, transform 150ms ease; contain: layout style;
     }
     .fam-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
     .fam-card.active { border-color: var(--ink); }
-    .fam-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .fam-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     .fam-name { font-size: 13px; font-weight: 600; white-space: nowrap; }
-    .fam-meta { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
-    .fam-stage { height: 68px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .fam-meta { font-size: 10px; color: var(--ink-3); white-space: nowrap; }
+    .fam-stage { height: 64px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
     .fam-desc { font-size: 12px; color: var(--ink-2); line-height: 1.55; }
 
+    /* Real Agent Turn */
     .turn-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 24px 26px 22px;
-      contain: layout style;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 24px 26px 22px; contain: layout style;
     }
     .turn-prompt {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--ink);
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      font-size: 14px; font-weight: 500; color: var(--ink);
+      padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     .turn-log { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
-
     .step-line {
-      font-size: 13.5px;
-      color: var(--ink-2);
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      overflow: hidden;
-      max-height: 0;
-      opacity: 0;
-      padding: 0;
+      font-size: 13.5px; color: var(--ink-2); display: flex; align-items: baseline;
+      justify-content: space-between; gap: 12px; overflow: hidden;
+      max-height: 0; opacity: 0; padding: 0;
       transition: max-height 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, padding 300ms ease;
     }
     .step-line.shown { max-height: 36px; opacity: 1; padding: 4px 0; }
@@ -256,22 +195,15 @@
     .live-label { font-size: 14.5px; font-weight: 500; color: var(--ink); }
     .live-label.shimmer {
       background: linear-gradient(90deg, var(--shimmer-lo) 0%, var(--shimmer-lo) 36%, var(--shimmer-hi) 50%, var(--shimmer-lo) 64%, var(--shimmer-lo) 100%);
-      background-size: 240% 100%;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      animation: statusShimmer 2.2s linear infinite;
-      will-change: background-position;
+      background-size: 240% 100%; -webkit-background-clip: text; background-clip: text;
+      color: transparent; animation: statusShimmer 2.2s linear infinite; will-change: background-position;
     }
     .live-label.is-error { color: var(--error); background: none; -webkit-text-fill-color: currentColor; animation: none; }
     @keyframes statusShimmer { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
     .live-time { font-size: 12.5px; color: var(--ink-3); margin-left: 2px; }
 
     .approval-wrap {
-      overflow: hidden;
-      max-height: 0;
-      opacity: 0;
-      transform: translateY(16px);
+      overflow: hidden; max-height: 0; opacity: 0; transform: translateY(16px);
       transition: max-height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1), margin 320ms ease;
     }
     .approval-wrap.open { max-height: 220px; opacity: 1; transform: translateY(0); margin-top: 14px; }
@@ -282,14 +214,8 @@
     .approval-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
     .composer {
-      margin-top: 14px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      border-radius: 12px;
-      padding: 8px 10px 8px 14px;
+      margin-top: 14px; display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: 8px 10px 8px 14px;
     }
     .composer-input { flex: 1; border: none; background: transparent; color: var(--ink); font-size: 13px; font-family: inherit; outline: none; }
     .composer-input::placeholder { color: var(--ink-3); }
@@ -302,9 +228,10 @@
       <div class="brand">
         <div id="brand-slot" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;"></div>
         <span class="brand-name">trooly</span>
-        <span class="brand-tag mono">Horizontal Lemniscate · Liquid Ink</span>
+        <span class="brand-tag mono">Liquid Lemniscate · Seam-Hub v6</span>
       </div>
       <div class="controls">
+        <button id="btn-mode" class="chip active" type="button">过渡：接缝枢纽 (Seam+Hub)</button>
         <button id="btn-theme" class="chip" type="button">深色模式</button>
         <button id="btn-tuner" class="chip" type="button">微调参数</button>
         <button id="btn-replay" class="chip" type="button">重播当前态</button>
@@ -313,7 +240,7 @@
 
     <section id="tuning-drawer" class="tuning-drawer">
       <div class="tuning-head">
-        <span class="tuning-title">微调面板（实色混合液态水银渲染参数）</span>
+        <span class="tuning-title">实时参数微调（实色混合水银渲染 + 接缝枢纽引擎）</span>
         <button id="btn-reset" class="chip" type="button">恢复默认</button>
       </div>
       <div class="tuning-grid">
@@ -346,14 +273,17 @@
 
     <section class="stage-card">
       <div class="hero-arena">
-        <div id="hero-kicker" class="hero-kicker mono">TROOLY ASYMMETRIC ∞ · 60 U/S · TRAIL 28%</div>
+        <div class="hero-left">
+          <span id="phase-pill" class="phase-pill mono">LOOP</span>
+          <span id="hero-kicker" class="hero-kicker mono">TROOLY ∞ · 60 U/S · 1 HEAD</span>
+        </div>
         <div class="hero-right">
           <button id="btn-play-turn" class="chip active" type="button">▶ 模拟完整 Agent 回合</button>
         </div>
 
         <div id="hero-slot" class="hero-slot"></div>
-        <div id="hero-title" class="hero-title">Thinking · 深度思考</div>
-        <div id="hero-desc" class="hero-desc">精准 trooly 左小右大非对称无穷大：2.8 单位 16% 淡墨导轨，单颗水银头部从导轨中平滑长出（2.8→5.2），以 60 u/s 匀速游走。</div>
+        <div id="hero-title" class="hero-title">Think · 深度思考</div>
+        <div id="hero-desc" class="hero-desc">精准 trooly 左小右大非对称无穷大：2.8 单位 16% 淡墨导轨，单颗水银头部从导轨平滑长出（2.8→5.2），以 60 u/s 从容匀速巡航。</div>
       </div>
 
       <div class="state-bar">
@@ -362,23 +292,35 @@
           <span class="sb-zh">静息原标</span>
         </button>
         <button class="state-btn active" data-state="thinking" type="button">
-          <span class="sb-top">Thinking <span class="sb-k mono">2</span></span>
-          <span class="sb-zh">思考 · 双纽</span>
+          <span class="sb-top">Think <span class="sb-k mono">2</span></span>
+          <span class="sb-zh">思考 · 单星</span>
         </button>
-        <button class="state-btn" data-state="working" type="button">
-          <span class="sb-top">Working <span class="sb-k mono">3</span></span>
-          <span class="sb-zh">运行 · 三环链</span>
+        <button class="state-btn" data-state="search" type="button">
+          <span class="sb-top">Search <span class="sb-k mono">3</span></span>
+          <span class="sb-zh">检索 · 扭曲</span>
+        </button>
+        <button class="state-btn" data-state="write" type="button">
+          <span class="sb-top">Write <span class="sb-k mono">4</span></span>
+          <span class="sb-zh">输出 · 弹跳</span>
+        </button>
+        <button class="state-btn" data-state="code" type="button">
+          <span class="sb-top">Code <span class="sb-k mono">5</span></span>
+          <span class="sb-zh">编码 · 节拍</span>
+        </button>
+        <button class="state-btn" data-state="parallel" type="button">
+          <span class="sb-top">Parallel <span class="sb-k mono">6</span></span>
+          <span class="sb-zh">并行 · 三珠</span>
         </button>
         <button class="state-btn" data-state="waiting" type="button">
-          <span class="sb-top">Waiting <span class="sb-k mono">4</span></span>
-          <span class="sb-zh">等待 · 花生环</span>
+          <span class="sb-top">Wait <span class="sb-k mono">7</span></span>
+          <span class="sb-zh">等待 · 花生</span>
         </button>
         <button class="state-btn" data-state="done" type="button">
-          <span class="sb-top">Done <span class="sb-k mono">5</span></span>
-          <span class="sb-zh">完成闭合</span>
+          <span class="sb-top">Done <span class="sb-k mono">8</span></span>
+          <span class="sb-zh">闭合原标</span>
         </button>
         <button class="state-btn" data-state="error" type="button">
-          <span class="sb-top">Error <span class="sb-k mono">6</span></span>
+          <span class="sb-top">Error <span class="sb-k mono">9</span></span>
           <span class="sb-zh">异常微震</span>
         </button>
       </div>
@@ -387,18 +329,18 @@
     </section>
 
     <div class="section-kicker">
-      <span>纯粹水平无穷大家族 · 三大活跃形态同屏对比（点击切换体验 520ms 240点连续形变）</span>
-      <span class="mono">HORIZONTAL LEMNISCATE FAMILY</span>
+      <span>六大活跃基础文法同屏对比（点击切换主舞台感受 Seam → Crossing-Hub → Bloom 呼吸过渡）</span>
+      <span class="mono">KEYS 1–9 · SPACE TURN DEMO</span>
     </div>
     <section class="family-grid" id="family-grid"></section>
 
     <div class="section-kicker">
-      <span>真实 Agent 回合实景体验（30px 行内加载器 · 2.2s 文字微光 · 滑出审批卡片）</span>
-      <span class="mono">LIVE AGENT TURN</span>
+      <span>真实 Agent 回合体验（串联 Think → Search → Code → Parallel → Error → Write → Wait → Done）</span>
+      <span class="mono">LIVE 30PX INLINE LOADER</span>
     </div>
     <section class="turn-card">
       <div class="turn-prompt">
-        <span>排查订单导出接口超时问题，优化游标分页并补全回归测试。</span>
+        <span>排查订单导出超时，检索慢查询索引、并发验证修复并输出报告。</span>
         <button id="btn-turn-toggle" class="chip" type="button">▶ 运行回合演示</button>
       </div>
 
@@ -414,7 +356,7 @@
         <div class="approval-card">
           <div class="approval-title">需要确认：新增复合游标索引并执行回归测试</div>
           <div class="approval-body">
-            定位到导出查询缺少 <code>(workspace_id, created_at)</code> 复合索引。确认后将更新迁移脚本、切换游标分页并运行导出回归测试套件。
+            已通过并行查询确认缺失 <code>(workspace_id, created_at)</code> 游标索引。确认后将提交迁移脚本并生成最终优化报告。
           </div>
           <div class="approval-actions">
             <button id="btn-reject" class="chip" type="button">Reject</button>
@@ -434,13 +376,6 @@
     (() => {
       'use strict';
 
-      // =======================================================================
-      // Zero-GC High-Performance trooly Canvas Engine (Float32Array + 256-LUT)
-      // - Zero external network requests (instant <5ms FCP)
-      // - Zero per-frame getComputedStyle() / string allocation / GC churn
-      // - Pre-baked 256-entry opaque color LUTs + Path2D / adaptive segment LOD
-      // - IntersectionObserver + document.hidden auto-pause for offscreen nodes
-      // =======================================================================
       const N_PTS = 240;
       const CX = 32;
       const CY = 32;
@@ -454,45 +389,27 @@
       };
 
       const STATE_SPECS = {
-        idle:     { shape: 'trooly',         speed: 0,  trail: 0.28, guide: 1.0, head2: 0,   solid: 1.0, isError: 0   },
-        thinking: { shape: 'trooly',         speed: 60, trail: 0.28, guide: 1.0, head2: 0,   solid: 0,   isError: 0   },
-        working:  { shape: 'chain3',         speed: 96, trail: 0.22, guide: 1.0, head2: 1.0, solid: 0,   isError: 0   },
-        waiting:  { shape: 'cassini_peanut', speed: 26, trail: 0.42, guide: 0.6, head2: 0,   solid: 0,   isError: 0   },
-        done:     { shape: 'trooly',         speed: 0,  trail: 1.0,  guide: 1.0, head2: 0,   solid: 1.0, isError: 0   },
-        error:    { shape: 'trooly',         speed: 0,  trail: 0.28, guide: 1.0, head2: 0,   solid: 1.0, isError: 1.0 },
+        idle:     { shape: 'trooly',         speed: 0,   trail: 0.28, guide: 1.0, heads: 0, solid: 1.0, isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0] },
+        thinking: { shape: 'trooly',         speed: 60,  trail: 0.28, guide: 1.0, heads: 1, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.70] },
+        search:   { shape: 'trooly',         speed: 78,  trail: 0.24, guide: 1.0, heads: 1, solid: 0,   isError: 0, timeWarp: 1.0,  carousel: 1, squash: 0, beatRelay: 0, seams: [0, 0.5] },
+        write:    { shape: 'trooly',         speed: 74,  trail: 0.25, guide: 1.0, heads: 1, solid: 0,   isError: 0, timeWarp: 0.25, carousel: 0, squash: 1, beatRelay: 0, seams: [0, 0.5] },
+        code:     { shape: 'chain3',         speed: 92,  trail: 0.21, guide: 1.0, heads: 2, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 1, seams: [0, 0.25, 0.5, 0.75] },
+        parallel: { shape: 'sym_inf',        speed: 104, trail: 0.13, guide: 1.0, heads: 3, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.333, 0.667] },
+        waiting:  { shape: 'cassini_peanut', speed: 26,  trail: 0.42, guide: 0.6, heads: 1, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.5] },
+        done:     { shape: 'trooly',         speed: 0,   trail: 1.0,  guide: 1.0, heads: 0, solid: 1.0, isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0] },
+        error:    { shape: 'trooly',         speed: 0,   trail: 0.28, guide: 1.0, heads: 0, solid: 1.0, isError: 1, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0] },
       };
 
       const STATE_COPY = {
-        idle: {
-          kicker: 'CANONICAL TROOLY ∞ · RESTING MARK',
-          title: 'Idle · 静息原标',
-          desc: '纯净纤细（3.4u）的 trooly 非对称无穷大，静止待命；进入思考时柔和淡化为 16% 导轨并凝结出水银头部。',
-        },
-        thinking: {
-          kicker: 'TROOLY ASYMMETRIC ∞ · 60 U/S · TRAIL 28%',
-          title: 'Thinking · 深度思考',
-          desc: '精准 trooly 左小右大非对称无穷大：2.8 单位 16% 淡墨导轨，单颗水银头部从导轨中平滑长出（2.8→5.2），以 60 u/s 匀速游走。',
-        },
-        working: {
-          kicker: 'BALANCED 3-LOOP INFINITY CHAIN · 96 U/S · 2 HEADS',
-          title: 'Working · 运行与调用工具',
-          desc: '240 点 520ms 丝滑延展为三环均衡的「水平三环无穷链」，两颗相差 180° 的水银头部以 96 u/s 轻盈交错穿梭，灵动明快且绝不旋转错乱。',
-        },
-        waiting: {
-          kicker: 'HORIZONTAL CASSINI PEANUT · 26 U/S · GUIDE 60%',
-          title: 'Waiting · 等待确认',
-          desc: '交叉腰部柔和松开为温润的「水平卡西尼花生环」，导轨淡至 60%，42% 柔和长尾以 26 u/s 缓缓滑行，安静等待你的决定。',
-        },
-        done: {
-          kicker: 'TRAIL SEALING TO 100% · CANONICAL TROOLY ∞',
-          title: 'Done · 完成闭合（零对勾 · 回归原标）',
-          desc: '240 点收束回 trooly 非对称无穷大，同时流动的水银尾顺势拉满至 100% 严丝合缝闭合为纤细纯墨原标。',
-        },
-        error: {
-          kicker: 'DAMPED HORIZONTAL SHAKE · SOLE RESTRAINED CRIMSON',
-          title: 'Error · 异常微震（零叉号 · 唯一克制红）',
-          desc: '停驻回 trooly 非对称无穷大，叠加一次精准阻尼横震（1.6·sin(14πt)·e^(-7t)）并切换为体系唯一的克制绯红提示。',
-        },
+        idle:     { kicker: 'CANONICAL TROOLY ∞ · RESTING', title: 'Idle · 静息原标', desc: '纯净纤细（3.4u）的 trooly 非对称无穷大，静止待命，随时从交叉枢纽唤醒水银流光。' },
+        thinking: { kicker: 'TROOLY ∞ · 60 U/S · 1 HEAD', title: 'Think · 深度思考', desc: '精准 trooly 左小右大非对称无穷大：单颗水银头部从 16% 淡墨导轨中平滑长出，以 60 u/s 从容匀速巡航。' },
+        search:   { kicker: 'TIME WARP · FAST CHARGE / BROAD SWEEP', title: 'Search · 检索与扫描', desc: '融合非对称时间扭曲：主水银头过左小环快闪蓄力（1 拍）、扫右大环宽阔延展（2 拍），搭配一颗反向微珠形成旋转木马纵深回流。' },
+        write:    { kicker: 'SQUASH & STRETCH · KEYSTROKE BREATH', title: 'Write · 流式输出与写作', desc: '保持 trooly ∞ 轮廓，左小环微压蓄力 → 能量经交叉点传递至右大环轻盈弹跳舒展（sin(πq)^1.35），自带打字节律与生命弹性。' },
+        code:     { kicker: '3-LOOP CHAIN · QUINTIC BEAT RELAY', title: 'Code · 编码与精密执行', desc: '水平三环无穷链 + 五次方缓动（6t⁵-15t⁴+10t³）双星交替跃迁：一颗疾驰跃过交叉点，另一颗微停接力，呈现精密擒纵工程节拍。' },
+        parallel: { kicker: 'SYMMETRIC ∞ · 3 EQUIDISTANT BEADS', title: 'Parallel · 多工具并发', desc: '平滑舒展为均衡对称双纽线，3 颗相隔 120° 的敏捷短水银珠以 104 u/s 并发追逐，用「1→2→3 珠」数量梯度直观区分并发度。' },
+        waiting:  { kicker: 'CASSINI PEANUT · 26 U/S · GUIDE 60%', title: 'Wait · 等待确认', desc: '交叉腰部柔和松开为温润水平卡西尼花生环，导轨淡至 60%，42% 柔和长尾以 26 u/s 缓缓滑行守候。' },
+        done:     { kicker: 'TRAIL SEAL 100% · CANONICAL TROOLY ∞', title: 'Done · 完成闭合', desc: '丝滑收束回 trooly 非对称无穷大，水银流光顺势拉满 100% 无缝闭合为纤细纯墨原标（零对勾）。' },
+        error:    { kicker: 'DAMPED SHAKE · SOLE RESTRAINED CRIMSON', title: 'Error · 异常微震', desc: '停驻回 trooly 非对称无穷大，叠加一次精准阻尼横震（1.6·sin(14πt)·e^(-7t)）并切换为体系唯一的克制绯红（零叉号）。' },
       };
 
       const THEMES = {
@@ -500,7 +417,6 @@
         dark:  { bg: [19, 22, 30],    pageBg: [12, 14, 19],    ink: [240, 243, 248], err: [249, 112, 102] },
       };
 
-      // Pre-built 256-entry opaque RGB lookup tables -> ZERO string allocations inside rAF!
       function buildLUT(bg, fg) {
         const lut = new Array(256);
         const br = bg[0], bgc = bg[1], bb = bg[2];
@@ -528,13 +444,12 @@
       };
 
       let currentTheme = 'light';
+      let transitionMode = 'hub'; // 'hub' | 'direct'
       const tuning = { guideWidth: 2.8, headWidth: 5.2, fadeCurve: 1.6, widthCurve: 1.1, morphMs: 520, speedScale: 1.0 };
 
-      function easeOutCubic(t) {
-        const c = t < 0 ? 0 : t > 1 ? 1 : t;
-        const inv = 1 - c;
-        return 1 - inv * inv * inv;
-      }
+      const easeOutCubic = (t) => { const c = t < 0 ? 0 : t > 1 ? 1 : t; const i = 1 - c; return 1 - i * i * i; };
+      const easeInCubic = (t) => { const c = t < 0 ? 0 : t > 1 ? 1 : t; return c * c * c; };
+      const quinticEase = (t) => { const c = t < 0 ? 0 : t > 1 ? 1 : t; return c * c * c * (c * (6 * c - 15) + 10); };
 
       function mixDynamicStr(bg, ink, err, errMix, tone) {
         const t = tone < 0 ? 0 : tone > 1 ? 1 : tone;
@@ -544,16 +459,15 @@
         return `rgb(${(bg[0] + (fr - bg[0]) * t + 0.5) | 0},${(bg[1] + (fg - bg[1]) * t + 0.5) | 0},${(bg[2] + (fb - bg[2]) * t + 0.5) | 0})`;
       }
 
-      // Pack closed resampled curve into flat Float32Array [x0, y0, x1, y1, ...]
-      function resampleToF32(rawX, rawY, M, N) {
+      function resampleToF32(rx, ry, M, N) {
         const cum = new Float64Array(M + 1);
         let total = 0;
         for (let i = 0; i < M; i++) {
           const j = (i + 1) % M;
-          total += Math.hypot(rawX[j] - rawX[i], rawY[j] - rawY[i]);
+          total += Math.hypot(rx[j] - rx[i], ry[j] - ry[i]);
           cum[i + 1] = total;
         }
-        const out = new Float32Array(N * 2);
+        const pts = new Float32Array(N * 2);
         let seg = 0;
         for (let i = 0; i < N; i++) {
           const target = (i / N) * total;
@@ -561,17 +475,16 @@
           const span = cum[seg + 1] - cum[seg];
           const frac = span > 1e-8 ? (target - cum[seg]) / span : 0;
           const nxt = (seg + 1) % M;
-          out[i * 2] = rawX[seg] + (rawX[nxt] - rawX[seg]) * frac;
-          out[i * 2 + 1] = rawY[seg] + (rawY[nxt] - rawY[seg]) * frac;
+          pts[i * 2] = rx[seg] + (rx[nxt] - rx[seg]) * frac;
+          pts[i * 2 + 1] = ry[seg] + (ry[nxt] - ry[seg]) * frac;
         }
-        return { pts: out, totalLen: total };
+        return { pts, totalLen: total };
       }
 
       function buildShapes() {
-        const M = 720;
-        const rx = new Float64Array(M), ry = new Float64Array(M);
+        const M = 720, rx = new Float64Array(M), ry = new Float64Array(M);
 
-        // 1. Trooly canonical asymmetric infinity
+        // 1. Canonical trooly asymmetric infinity
         const scale = 50.0 / TROOLY_FIT.rawW;
         const cr = Math.cos(TROOLY_FIT.rot), sr = Math.sin(TROOLY_FIT.rot);
         for (let i = 0; i < M; i++) {
@@ -586,8 +499,18 @@
           ry[i] = CY + (px * sr + py * cr - TROOLY_FIT.midY) * scale;
         }
         const trooly = resampleToF32(rx, ry, M, N_PTS);
+        const hubX = trooly.pts[0], hubY = trooly.pts[1];
 
-        // 2. Balanced Horizontal 3-Loop Infinity Chain
+        // 2. Balanced Symmetric Infinity (Parallel 3-bead)
+        for (let i = 0; i < M; i++) {
+          const u = Math.PI - (i / M) * TAU;
+          const s = Math.sin(u), c = Math.cos(u), denom = 1.0 + 0.35 * c * c;
+          rx[i] = CX + 25.0 * (s / denom);
+          ry[i] = CY + 23.5 * ((s * c) / denom);
+        }
+        const sym_inf = resampleToF32(rx, ry, M, N_PTS);
+
+        // 3. Balanced Horizontal 3-Loop Infinity Chain (Code)
         for (let i = 0; i < M; i++) {
           const t = (i / M) * TAU;
           rx[i] = CX + 25.5 * ((Math.cos(t) + 0.11 * Math.cos(3 * t)) / 1.11);
@@ -595,22 +518,21 @@
         }
         const chain3 = resampleToF32(rx, ry, M, N_PTS);
 
-        // 3. Horizontal Cassini Peanut Oval
-        const ratio = 1.15, r4 = ratio * ratio * ratio * ratio;
-        const cScale = 24.8 / Math.sqrt(1 + ratio * ratio);
+        // 4. Horizontal Cassini Peanut Oval (Waiting)
+        const ratio = 1.15, r4 = ratio * ratio * ratio * ratio, cScale = 24.8 / Math.sqrt(1 + ratio * ratio);
         for (let i = 0; i < M; i++) {
-          const th = (i / M) * TAU;
-          const c2 = Math.cos(2 * th), s2 = Math.sin(2 * th);
+          const th = (i / M) * TAU, c2 = Math.cos(2 * th), s2 = Math.sin(2 * th);
           const r = Math.sqrt(Math.max(0, c2 + Math.sqrt(Math.max(0, r4 - s2 * s2)))) * cScale;
           rx[i] = CX + r * Math.cos(th);
           ry[i] = CY + r * Math.sin(th);
         }
         const cassini_peanut = resampleToF32(rx, ry, M, N_PTS);
 
-        return { trooly, chain3, cassini_peanut };
+        return { trooly, sym_inf, chain3, cassini_peanut, hubX, hubY };
       }
 
       const SHAPES = buildShapes();
+      const hubForShape = (s) => (s === 'trooly' ? [SHAPES.hubX, SHAPES.hubY] : [CX, CY]);
 
       function alignToBuffer(from, to, dst) {
         let bestShift = 0, bestRev = false, bestCost = Infinity;
@@ -620,8 +542,7 @@
             let cost = 0;
             for (let i = 0; i < N_PTS; i += 4) {
               const idx = rev ? (k - i + N_PTS) % N_PTS : (i + k) % N_PTS;
-              const dx = from[i * 2] - to[idx * 2];
-              const dy = from[i * 2 + 1] - to[idx * 2 + 1];
+              const dx = from[i * 2] - to[idx * 2], dy = from[i * 2 + 1] - to[idx * 2 + 1];
               cost += dx * dx + dy * dy;
             }
             if (cost < bestCost) { bestCost = cost; bestShift = k; bestRev = rev; }
@@ -634,8 +555,7 @@
           let cost = 0;
           for (let i = 0; i < N_PTS; i += 2) {
             const idx = bestRev ? (k - i + N_PTS) % N_PTS : (i + k) % N_PTS;
-            const dx = from[i * 2] - to[idx * 2];
-            const dy = from[i * 2 + 1] - to[idx * 2 + 1];
+            const dx = from[i * 2] - to[idx * 2], dy = from[i * 2 + 1] - to[idx * 2 + 1];
             cost += dx * dx + dy * dy;
           }
           if (cost < bestCost) { bestCost = cost; refined = k; }
@@ -648,62 +568,84 @@
         return { shift: refined, rev: bestRev };
       }
 
-      // Track visibility of canvases via IntersectionObserver so offscreen nodes cost 0% CPU
+      function applyTimeWarp(u01, strength) {
+        if (strength <= 0.005) return u01;
+        const a = u01 * TAU;
+        const warped = (a + 0.34 * (1 - Math.cos(a)) - 0.16 * Math.sin(a)) / TAU;
+        return ((u01 + (warped - u01) * strength) % 1 + 1) % 1;
+      }
+
+      function applyBeatRelay(u01, isSecondHead, strength) {
+        const linear = (u01 + (isSecondHead ? 0.5 : 0)) % 1;
+        if (strength <= 0.005) return linear;
+        const phase2 = u01 * 2;
+        const beat = (phase2 | 0) % 2;
+        const frac = phase2 - (phase2 | 0);
+        const beatPos = isSecondHead
+          ? (beat === 0 ? 0.5 + 0.08 * frac : 0.58 + 0.42 * quinticEase(frac))
+          : (beat === 0 ? 0.42 * quinticEase(frac) : 0.42 + 0.08 * frac);
+        let diff = beatPos - linear;
+        if (diff > 0.5) diff -= 1;
+        if (diff < -0.5) diff += 1;
+        return ((linear + diff * strength) % 1 + 1) % 1;
+      }
+
       const visObserver = typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver((entries) => {
             for (const e of entries) e.target._vis = e.isIntersecting;
           }, { rootMargin: '80px' })
         : null;
 
-      function createController(initialState = 'thinking') {
+      function createController(initialState = 'thinking', onPhase = null) {
         const initSpec = STATE_SPECS[initialState];
         const base = SHAPES[initSpec.shape].pts;
-        const fromPts = new Float32Array(base);
-        const toPts = new Float32Array(base);
-        const curPts = new Float32Array(base);
+        const [hx0, hy0] = hubForShape(initSpec.shape);
 
-        return {
-          state: initialState,
+        const ctrl = {
+          displayedState: initialState,
+          queuedState: null,
+          transPhase: 'loop',
+          transElapsed: 0,
+          seamWait: 0,
+          hubCondense: 0,
+          curHubX: hx0,
+          curHubY: hy0,
+
           activeShape: initSpec.shape,
-          fromPts, toPts, curPts,
+          fromPts: new Float32Array(base),
+          toPts: new Float32Array(base),
+          curPts: new Float32Array(base),
+          drawPts: new Float32Array(base),
           morphProgress: 1,
           currentArcLen: SHAPES[initSpec.shape].totalLen,
+
           speed: initSpec.speed,
           trail: initSpec.trail,
           guide: initSpec.guide,
-          head2Weight: initSpec.head2,
+          h2Weight: initSpec.heads >= 2 ? 1 : 0,
+          h3Weight: initSpec.heads >= 3 ? 1 : 0,
+          carouselWeight: initSpec.carousel,
+          timeWarpWeight: initSpec.timeWarp,
+          squashWeight: initSpec.squash,
+          beatWeight: initSpec.beatRelay,
           solidMix: initSpec.solid,
           errorMix: initSpec.isError,
+
           headPos: 0,
+          writeClock: 0,
           doneSealProgress: initialState === 'done' ? 1 : 0,
           errorShakeTime: 99,
           shakeX: 0,
           canvases: [],
 
-          addCanvas(container, size, isPageBg = false) {
-            const canvas = document.createElement('canvas');
-            const px = Math.round(size * DPR);
-            canvas.width = px;
-            canvas.height = px;
-            canvas.style.width = size + 'px';
-            canvas.style.height = size + 'px';
-            canvas.style.display = 'block';
-            canvas._vis = true;
-            if (visObserver) visObserver.observe(canvas);
-            container.appendChild(canvas);
-            const ctx = canvas.getContext('2d', { alpha: false });
-            const scale = px / 64;
-            ctx.setTransform(scale, 0, 0, scale, 0, 0);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            // Adaptive segment density: crisp 1px-per-step at small sizes, ultra-silky at hero size
-            const maxSteps = size <= 28 ? 28 : size <= 48 ? 44 : 76;
-            this.canvases.push({ canvas, ctx, size, isPageBg, maxSteps, scale });
-            return canvas;
+          _setPhase(p) {
+            if (p !== this.transPhase) {
+              this.transPhase = p;
+              if (onPhase) onPhase(p);
+            }
           },
 
-          setState(next, forceReplay = false) {
-            if (next === this.state && !forceReplay) return;
+          _commit(next, forceReplay = false) {
             const nextSpec = STATE_SPECS[next];
             if (nextSpec.shape !== this.activeShape || (forceReplay && next === 'done')) {
               const origin = forceReplay && next === 'done' ? SHAPES.chain3.pts : this.curPts;
@@ -720,18 +662,106 @@
               if (forceReplay) { this.solidMix = 0; this.trail = 0.28; this.speed = 65; }
             }
             if (next === 'error') this.errorShakeTime = 0;
-            this.state = next;
+            this.displayedState = next;
+          },
+
+          addCanvas(container, size, isPageBg = false) {
+            const canvas = document.createElement('canvas');
+            const px = Math.round(size * DPR);
+            canvas.width = px;
+            canvas.height = px;
+            canvas.style.width = size + 'px';
+            canvas.style.height = size + 'px';
+            canvas.style.display = 'block';
+            canvas._vis = true;
+            if (visObserver) visObserver.observe(canvas);
+            container.appendChild(canvas);
+            const ctx = canvas.getContext('2d', { alpha: false });
+            const sc = px / 64;
+            ctx.setTransform(sc, 0, 0, sc, 0, 0);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            const maxSteps = size <= 28 ? 28 : size <= 48 ? 44 : 76;
+            this.canvases.push({ canvas, ctx, size, isPageBg, maxSteps });
+            return canvas;
+          },
+
+          setState(next, forceReplay = false) {
+            if (next === this.displayedState && !this.queuedState && !forceReplay) return;
+            if (transitionMode === 'direct' || forceReplay || next === 'error' || this.displayedState === 'idle') {
+              this.queuedState = null;
+              this.hubCondense = 0;
+              this._setPhase('loop');
+              this._commit(next, forceReplay);
+              return;
+            }
+            this.queuedState = next;
+            if (this.transPhase === 'loop') {
+              this._setPhase('seam');
+              this.seamWait = 0;
+            }
           },
 
           step(dt) {
-            const spec = STATE_SPECS[this.state];
-            const rate = this.state === 'error' ? Math.min(1, dt * 16) : this.state === 'done' ? Math.min(1, dt * 4) : Math.min(1, dt * 7);
+            // Seam -> Out -> Crossing-Hub -> In -> Loop state machine
+            this.hubCondense = 0;
+            if (this.transPhase === 'seam') {
+              this.seamWait += dt;
+              const u01 = this.headPos / N_PTS;
+              const seams = STATE_SPECS[this.displayedState].seams;
+              let near = false;
+              for (let i = 0; i < seams.length; i++) {
+                let d = Math.abs(u01 - seams[i]);
+                if (d > 0.5) d = 1 - d;
+                if (d < 0.045) { near = true; break; }
+              }
+              if (near || this.seamWait > 0.28 || this.speed < 5) {
+                this._setPhase('out');
+                this.transElapsed = 0;
+              }
+            } else if (this.transPhase === 'out') {
+              this.transElapsed += dt;
+              const p = Math.min(1, this.transElapsed / 0.16);
+              this.hubCondense = easeInCubic(p);
+              if (p >= 1) {
+                if (this.queuedState) {
+                  this._commit(this.queuedState, false);
+                  this.queuedState = null;
+                }
+                this.headPos = 0;
+                this._setPhase('in');
+                this.transElapsed = 0;
+                this.hubCondense = 1;
+              }
+            } else if (this.transPhase === 'in') {
+              this.transElapsed += dt;
+              const p = Math.min(1, this.transElapsed / 0.22);
+              this.hubCondense = 1 - easeOutCubic(p);
+              if (p >= 1) {
+                this.hubCondense = 0;
+                if (this.queuedState && this.queuedState !== this.displayedState) {
+                  this._setPhase('seam');
+                  this.seamWait = 0;
+                } else {
+                  this.queuedState = null;
+                  this._setPhase('loop');
+                }
+              }
+            }
+
+            const spec = STATE_SPECS[this.displayedState];
+            const rate = this.displayedState === 'error' ? Math.min(1, dt * 16) : this.displayedState === 'done' ? Math.min(1, dt * 4) : Math.min(1, dt * 7);
             this.speed += (spec.speed * tuning.speedScale - this.speed) * rate;
             this.guide += (spec.guide - this.guide) * rate;
-            this.head2Weight += (spec.head2 - this.head2Weight) * Math.min(1, dt * 8);
+            this.h2Weight += ((spec.heads >= 2 ? 1 : 0) - this.h2Weight) * Math.min(1, dt * 8);
+            this.h3Weight += ((spec.heads >= 3 ? 1 : 0) - this.h3Weight) * Math.min(1, dt * 8);
+            this.carouselWeight += (spec.carousel - this.carouselWeight) * Math.min(1, dt * 8);
+            this.timeWarpWeight += (spec.timeWarp - this.timeWarpWeight) * Math.min(1, dt * 7);
+            this.squashWeight += (spec.squash - this.squashWeight) * Math.min(1, dt * 7);
+            this.beatWeight += (spec.beatRelay - this.beatWeight) * Math.min(1, dt * 7);
             this.errorMix += (spec.isError - this.errorMix) * Math.min(1, dt * 11);
 
-            if (this.state === 'done') {
+            if (this.displayedState === 'done') {
               this.doneSealProgress = Math.min(1, this.doneSealProgress + dt / 0.46);
               this.trail += (1.0 - this.trail) * Math.min(1, dt * 9.5);
               this.solidMix += (easeOutCubic(this.doneSealProgress) - this.solidMix) * Math.min(1, dt * 10);
@@ -754,6 +784,41 @@
             }
 
             this.headPos = (this.headPos + (this.speed * dt / this.currentArcLen) * N_PTS) % N_PTS;
+            this.writeClock += dt * tuning.speedScale;
+
+            const [thx, thy] = hubForShape(this.activeShape);
+            this.curHubX += (thx - this.curHubX) * Math.min(1, dt * 10);
+            this.curHubY += (thy - this.curHubY) * Math.min(1, dt * 10);
+
+            const hx = this.curHubX, hy = this.curHubY;
+            const hubScale = 1 - this.hubCondense * 0.085;
+            if (this.squashWeight > 0.005 || this.hubCondense > 0.005) {
+              const cyc = (this.writeClock * 0.95) % 1;
+              const lPulse = cyc < 0.42 ? Math.pow(Math.sin(Math.PI * (cyc / 0.42)), 1.35) : 0;
+              const rCyc = (cyc - 0.22 + 1) % 1;
+              const rPulse = rCyc < 0.48 ? Math.pow(Math.sin(Math.PI * (rCyc / 0.48)), 1.35) : 0;
+              const cp = this.curPts, dp = this.drawPts, sw = this.squashWeight, hc = this.hubCondense;
+              for (let i = 0; i < N_PTS; i++) {
+                let x = cp[i * 2], y = cp[i * 2 + 1];
+                if (sw > 0.005) {
+                  const distNorm = Math.min(1, Math.abs(x - hx) / 26);
+                  if (x < hx) {
+                    x = hx + (x - hx) * (1 - 0.11 * lPulse * sw);
+                    y = hy + (y - hy) * (1 + 0.16 * lPulse * sw) - 1.3 * lPulse * distNorm * sw;
+                  } else {
+                    x = hx + (x - hx) * (1 + 0.055 * rPulse * sw);
+                    y = hy + (y - hy) * (1 + 0.13 * rPulse * sw) - 1.8 * rPulse * distNorm * sw;
+                  }
+                }
+                if (hc > 0.005) {
+                  x = hx + (x - hx) * hubScale;
+                  y = hy + (y - hy) * hubScale;
+                }
+                dp[i * 2] = x; dp[i * 2 + 1] = y;
+              }
+            } else {
+              this.drawPts.set(this.curPts);
+            }
 
             this.shakeX = 0;
             if (this.errorShakeTime < 0.85) {
@@ -762,36 +827,41 @@
             }
           },
 
-          render() {
-            // Skip entire controller if no attached canvas is visible in viewport
-            let anyVisible = false;
-            for (let c = 0; c < this.canvases.length; c++) {
-              if (this.canvases[c].canvas._vis) { anyVisible = true; break; }
+          render(forceAll = false) {
+            let anyVis = forceAll;
+            if (!anyVis) {
+              for (let c = 0; c < this.canvases.length; c++) {
+                if (this.canvases[c].canvas._vis) { anyVis = true; break; }
+              }
             }
-            if (!anyVisible) return;
+            if (!anyVis) return;
 
             const th = THEMES[currentTheme];
             const luts = THEME_LUTS[currentTheme];
             const gw = tuning.guideWidth, hw = tuning.headWidth;
             const fp = tuning.fadeCurve, wp = tuning.widthCurve;
-            const cp = this.curPts;
+            const dp = this.drawPts;
             const pureInk = this.errorMix < 0.005;
             const pureErr = this.errorMix > 0.995;
 
-            // Build reusable Path2D for the closed guide curve ONCE per frame across all synced canvases!
             const guidePath = new Path2D();
-            guidePath.moveTo(cp[0], cp[1]);
-            for (let i = 1; i < N_PTS; i++) guidePath.lineTo(cp[i * 2], cp[i * 2 + 1]);
+            guidePath.moveTo(dp[0], dp[1]);
+            for (let i = 1; i < N_PTS; i++) guidePath.lineTo(dp[i * 2], dp[i * 2 + 1]);
             guidePath.closePath();
 
-            const baseTone = 0.16 * this.guide;
+            const baseTone = 0.16 * this.guide * (1 - this.hubCondense * 0.35);
             const curveTone = baseTone + (1.0 - baseTone) * this.solidMix;
             const curveW = gw + (3.4 - gw) * this.solidMix;
+            const effBase = (1 - this.solidMix) * (1 - this.hubCondense * 0.88);
             const hasShake = Math.abs(this.shakeX) > 1e-4;
+            const rawU = this.headPos / N_PTS;
+            const primaryU = this.beatWeight > 0.02
+              ? applyBeatRelay(rawU, false, this.beatWeight)
+              : applyTimeWarp(rawU, this.timeWarpWeight);
 
             for (let c = 0; c < this.canvases.length; c++) {
               const item = this.canvases[c];
-              if (!item.canvas._vis) continue;
+              if (!forceAll && !item.canvas._vis) continue;
               const ctx = item.ctx;
               const bgRgb = item.isPageBg ? th.pageBg : th.bg;
               const lut = pureInk
@@ -800,45 +870,39 @@
                   ? (item.isPageBg ? luts.pageErr : luts.cardErr)
                   : null;
 
-              // Fast opaque fill (alpha:false canvas skips browser alpha compositing!)
-              ctx.fillStyle = lut ? lut[0] : (item.isPageBg ? luts.pageInk[0] : luts.cardInk[0]);
+              ctx.fillStyle = item.isPageBg ? luts.pageInk[0] : luts.cardInk[0];
               ctx.fillRect(0, 0, 64, 64);
 
               if (hasShake) { ctx.save(); ctx.translate(this.shakeX, 0); }
 
-              // 1. Guide / Solid curve via shared Path2D
               ctx.strokeStyle = lut
                 ? lut[(curveTone * 255 + 0.5) | 0]
                 : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, curveTone);
               ctx.lineWidth = curveW;
               ctx.stroke(guidePath);
 
-              // 2. Opaque-mixed liquid-mercury tapered trail(s)
-              const eff1 = 1 - this.solidMix;
-              if (eff1 > 0.01 && this.trail > 0.01) {
-                const steps = Math.max(18, Math.round(this.trail * item.maxSteps * 2.2));
-                const trailVerts = (this.trail < 0.99 ? this.trail : 0.99) * N_PTS;
-                const drawHead = (offsetFrac, weight) => {
-                  const eff = weight * eff1;
-                  if (eff <= 0.01) return;
-                  const headIdx = this.headPos + offsetFrac * N_PTS;
+              if (effBase > 0.01 && this.trail > 0.01) {
+                const drawHeadAt = (uCenter, weight, trailShare, maxW) => {
+                  const eff = weight * effBase;
+                  if (eff <= 0.01 || trailShare <= 0.01) return;
+                  const headIdx = uCenter * N_PTS;
+                  const trailVerts = (trailShare < 0.99 ? trailShare : 0.99) * N_PTS;
+                  const steps = Math.max(16, Math.round(trailShare * item.maxSteps * 2.2));
                   let prevX = 0, prevY = 0;
                   for (let i = 0; i <= steps; i++) {
                     const s = i / steps;
                     let fIdx = headIdx - (1 - s) * trailVerts;
                     fIdx = ((fIdx % N_PTS) + N_PTS) % N_PTS;
-                    const i0 = fIdx | 0;
-                    const i1 = (i0 + 1) % N_PTS;
-                    const lt = fIdx - i0;
-                    const x = cp[i0 * 2] + (cp[i1 * 2] - cp[i0 * 2]) * lt;
-                    const y = cp[i0 * 2 + 1] + (cp[i1 * 2 + 1] - cp[i0 * 2 + 1]) * lt;
+                    const i0 = fIdx | 0, i1 = (i0 + 1) % N_PTS, lt = fIdx - i0;
+                    const x = dp[i0 * 2] + (dp[i1 * 2] - dp[i0 * 2]) * lt;
+                    const y = dp[i0 * 2 + 1] + (dp[i1 * 2 + 1] - dp[i0 * 2 + 1]) * lt;
                     if (i > 0) {
                       const sm = (i - 0.5) / steps;
                       const tone = baseTone + (1.0 - baseTone) * Math.pow(sm, fp) * eff;
                       ctx.strokeStyle = lut
                         ? lut[(tone * 255 + 0.5) | 0]
                         : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, tone);
-                      ctx.lineWidth = gw + (hw - gw) * Math.pow(sm, wp) * eff;
+                      ctx.lineWidth = gw + (maxW - gw) * Math.pow(sm, wp) * eff;
                       ctx.beginPath();
                       ctx.moveTo(prevX, prevY);
                       ctx.lineTo(x, y);
@@ -847,19 +911,51 @@
                     prevX = x; prevY = y;
                   }
                 };
-                drawHead(0, 1.0);
-                if (this.head2Weight > 0.01) drawHead(0.5, this.head2Weight);
+
+                if (this.h3Weight > 0.02) {
+                  const off2 = 0.5 + (1 / 3 - 0.5) * this.h3Weight;
+                  drawHeadAt(primaryU, 1.0, this.trail, hw);
+                  drawHeadAt((primaryU + off2) % 1, Math.max(this.h2Weight, this.h3Weight), this.trail, hw);
+                  drawHeadAt((primaryU + 2 / 3) % 1, this.h3Weight, this.trail, hw);
+                } else {
+                  drawHeadAt(primaryU, 1.0, this.trail, hw);
+                  if (this.h2Weight > 0.01) {
+                    const u2 = this.beatWeight > 0.02 ? applyBeatRelay(rawU, true, this.beatWeight) : (primaryU + 0.5) % 1;
+                    drawHeadAt(u2, this.h2Weight, this.trail, hw);
+                  }
+                  if (this.carouselWeight > 0.01) {
+                    const uBack = applyTimeWarp((rawU + 0.52) % 1, this.timeWarpWeight * 0.7);
+                    drawHeadAt(uBack, this.carouselWeight * 0.72, this.trail * 0.58, gw + (hw - gw) * 0.55);
+                  }
+                }
+              }
+
+              // Crossing-Hub droplet condensation during Seam -> Out -> Hub -> In
+              if (this.hubCondense > 0.03 && this.solidMix < 0.8) {
+                const dotR = gw * 0.5 + (hw * 0.58 - gw * 0.5) * this.hubCondense;
+                const dotTone = baseTone + (1.0 - baseTone) * this.hubCondense;
+                ctx.beginPath();
+                ctx.arc(this.curHubX, this.curHubY, dotR, 0, TAU);
+                ctx.fillStyle = lut
+                  ? lut[(dotTone * 255 + 0.5) | 0]
+                  : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, dotTone);
+                ctx.fill();
               }
 
               if (hasShake) ctx.restore();
             }
           },
         };
+        return ctrl;
       }
 
       // Mount instances
       const controllers = [];
-      const heroCtrl = createController('thinking');
+      const elPhasePill = document.getElementById('phase-pill');
+      const heroCtrl = createController('thinking', (p) => {
+        elPhasePill.textContent = p.toUpperCase();
+        elPhasePill.classList.toggle('trans', p !== 'loop');
+      });
       heroCtrl.addCanvas(document.getElementById('brand-slot'), 28, true);
       heroCtrl.addCanvas(document.getElementById('hero-slot'), 116, false);
 
@@ -879,10 +975,14 @@
       }
       controllers.push(heroCtrl);
 
+      // 6 Active Grammar Showcase Cards
       const FAMILY_SPECS = [
-        { state: 'thinking', name: 'Thinking · trooly ∞', meta: '60 u/s · 1 head', desc: '精准左小右大非对称无穷大，单颗水银头部从容缓行。' },
-        { state: 'working',  name: 'Working · 三环无穷链', meta: '96 u/s · 2 heads', desc: '水平延展为三环均衡无穷链，双星 180° 高速交替穿梭。' },
-        { state: 'waiting',  name: 'Waiting · 卡西尼花生环', meta: '26 u/s · guide 60%', desc: '交叉腰部柔和松开成水平花生摇篮，淡导轨长尾慢行守候。' },
+        { state: 'thinking', name: 'Think · 深度思考', meta: '1 head · 60 u/s', desc: '精准 trooly 非对称 ∞，单颗水银头部从容匀速巡航。' },
+        { state: 'search',   name: 'Search · 时间扭曲', meta: 'warp + carousel', desc: '左小环快闪蓄力、右大环宽阔横扫 + 反向微珠回流。' },
+        { state: 'write',    name: 'Write · 弹性呼吸', meta: 'squash & stretch', desc: '左小环微压蓄力 → 右大环键帽式轻盈弹跳舒展。' },
+        { state: 'code',     name: 'Code · 节拍跃迁', meta: '3-loop · 2 beats', desc: '水平三环无穷链 + 五次方缓动双星交替擒纵跃迁。' },
+        { state: 'parallel', name: 'Parallel · 三珠并行', meta: '3 beads · 120°', desc: '均衡对称双纽线，3 颗等距短水银珠高速并发追逐。' },
+        { state: 'waiting',  name: 'Wait · 卡西尼花生', meta: '26 u/s · 60% rail', desc: '腰部柔和松开成水平花生摇篮，淡轨长尾安静守候。' },
       ];
       const familyGrid = document.getElementById('family-grid');
       const famCards = {};
@@ -907,7 +1007,7 @@
       controllers.push(turnCtrl);
 
       // UI Controls
-      const ORDER = ['idle', 'thinking', 'working', 'waiting', 'done', 'error'];
+      const ORDER = ['idle', 'thinking', 'search', 'write', 'code', 'parallel', 'waiting', 'done', 'error'];
       const elKicker = document.getElementById('hero-kicker');
       const elTitle = document.getElementById('hero-title');
       const elDesc = document.getElementById('hero-desc');
@@ -933,13 +1033,21 @@
         });
       }
 
-      document.getElementById('btn-replay').addEventListener('click', () => selectState(heroCtrl.state, true));
+      document.getElementById('btn-mode').addEventListener('click', (e) => {
+        transitionMode = transitionMode === 'hub' ? 'direct' : 'hub';
+        e.currentTarget.textContent = transitionMode === 'hub' ? '过渡：接缝枢纽 (Seam+Hub)' : '过渡：即时直切 (Direct)';
+        e.currentTarget.classList.toggle('active', transitionMode === 'hub');
+      });
+
+      document.getElementById('btn-replay').addEventListener('click', () => selectState(heroCtrl.displayedState, true));
 
       document.getElementById('btn-theme').addEventListener('click', (e) => {
         currentTheme = currentTheme === 'light' ? 'dark' : 'light';
         document.body.dataset.theme = currentTheme;
         e.currentTarget.textContent = currentTheme === 'light' ? '深色模式' : '浅色模式';
         e.currentTarget.classList.toggle('active', currentTheme === 'dark');
+        // Immediately repaint every canvas (including offscreen nodes) so dark/light switch has zero stale frames
+        for (let i = 0; i < controllers.length; i++) controllers[i].render(true);
       });
 
       const drawer = document.getElementById('tuning-drawer');
@@ -969,7 +1077,7 @@
         document.getElementById('s-sp').value = 1.0; document.getElementById('v-sp').textContent = '1.0×';
       });
 
-      // Agent Turn Simulator
+      // Full-Lifecycle Agent Turn Simulator (exercises EVERY corner-dots grammar!)
       const elLog = document.getElementById('turn-log');
       const elTurnLabel = document.getElementById('turn-label');
       const elTurnTimer = document.getElementById('turn-timer');
@@ -987,9 +1095,12 @@
         const m = {
           idle:     { txt: 'Ready for your next instruction', shimmer: false, err: false },
           thinking: { txt: 'Thinking through the export timeout…', shimmer: true, err: false },
-          working:  { txt: 'Running 2 tools · inspecting query & schema…', shimmer: true, err: false },
+          search:   { txt: 'Searching order_export_service.ts and query logs…', shimmer: true, err: false },
+          write:    { txt: 'Drafting cursor pagination optimization summary…', shimmer: true, err: false },
+          code:     { txt: 'Editing migration & cursor pagination handler…', shimmer: true, err: false },
+          parallel: { txt: 'Running 3 tools in parallel · schema, explain, tests…', shimmer: true, err: false },
           waiting:  { txt: 'Waiting for approval', shimmer: false, err: false },
-          done:     { txt: 'Worked for 10.8s', shimmer: false, err: false },
+          done:     { txt: 'Worked for 14.2s', shimmer: false, err: false },
           error:    { txt: 'Replica explain query timed out', shimmer: false, err: true },
         }[st];
         elTurnLabel.textContent = m.txt;
@@ -1047,26 +1158,26 @@
         btnTurnToggle.textContent = '■ 停止回合';
         turnStart = performance.now();
 
-        setTurnLive('thinking', 'Analyzing timeout trace and query plan…', true, false);
+        setTurnLive('thinking', 'Analyzing timeout trace and query bottleneck…', true, false);
         turnTimers.push(setTimeout(() => {
-          appendStep('Analyzed timeout trace and query plan', (performance.now() - stepStart) / 1000);
-          setTurnLive('working', 'Running 2 tools · searching export service & schema…', true, false);
-        }, 2400));
+          appendStep('Analyzed timeout trace and query bottleneck', (performance.now() - stepStart) / 1000);
+          setTurnLive('search', 'Searching order_export_service.ts and slow-query logs…', true, false);
+        }, 2200));
         turnTimers.push(setTimeout(() => {
-          appendStep('Searched order_export_service.ts and schema.sql', (performance.now() - stepStart) / 1000);
-          setTurnLive('error', 'Replica explain query timed out', false, true);
-        }, 5200));
+          appendStep('Searched order_export_service.ts and slow-query logs', (performance.now() - stepStart) / 1000);
+          setTurnLive('parallel', 'Running 3 tools in parallel · schema, explain, metrics…', true, false);
+        }, 4600));
+        turnTimers.push(setTimeout(() => {
+          appendStep('Inspected schema, explain plan, and p99 latency', (performance.now() - stepStart) / 1000);
+          setTurnLive('error', 'Replica explain query timed out — switching to primary', false, true);
+        }, 7000));
         turnTimers.push(setTimeout(() => {
           appendStep('Replica explain query timed out', (performance.now() - stepStart) / 1000, { error: true });
-          setTurnLive('thinking', 'Switching to primary index metadata…', true, false);
-        }, 6800));
-        turnTimers.push(setTimeout(() => {
-          appendStep('Inspected index coverage on orders table', (performance.now() - stepStart) / 1000);
           waitingApproval = true;
           setTurnLive('waiting', 'Waiting for approval', false, false);
           elApproval.classList.remove('closing');
           elApproval.classList.add('open');
-        }, 9000));
+        }, 8700));
       }
 
       function handleApproval(approved) {
@@ -1080,17 +1191,17 @@
           stopTurn();
           return;
         }
-        appendStep('Approved index migration & cursor pagination plan', (performance.now() - stepStart) / 1000);
-        setTurnLive('working', 'Editing migration and running regression suite…', true, false);
+        appendStep('Approved composite cursor index & pagination refactor', (performance.now() - stepStart) / 1000);
+        setTurnLive('code', 'Editing migration and cursor pagination handler…', true, false);
         turnTimers.push(setTimeout(() => {
           appendStep('Edited order_export_service.ts', (performance.now() - stepStart) / 1000, { diff: [34, 18] });
-          setTurnLive('working', 'Running 18 export regression tests…', true, false);
-        }, 2600));
+          setTurnLive('write', 'Writing performance summary and rollout checklist…', true, false);
+        }, 2800));
         turnTimers.push(setTimeout(() => {
-          appendStep('Passed 18/18 export regression tests', (performance.now() - stepStart) / 1000);
+          appendStep('Wrote performance summary and verified 18/18 tests', (performance.now() - stepStart) / 1000);
           setTurnLive('done', `Worked for ${((performance.now() - turnStart) / 1000).toFixed(1)}s`, false, false);
           stopTurn();
-        }, 5000));
+        }, 5200));
       }
 
       document.getElementById('btn-approve').addEventListener('click', () => handleApproval(true));
@@ -1114,7 +1225,6 @@
         }
       });
 
-      // Ultra-lean Master Loop (auto-pauses cleanly when tab is hidden)
       let lastNow = performance.now();
       function tick(now) {
         if (!document.hidden) {

@@ -3,10 +3,16 @@ import React, { useEffect, useRef } from 'react';
 export type TroolyAgentState =
   | 'idle'
   | 'thinking'
-  | 'working'
+  | 'search'
+  | 'write'
+  | 'code'
+  | 'parallel'
   | 'waiting'
   | 'done'
   | 'error';
+
+export type TroolyTransitionMode = 'hub' | 'direct';
+export type TroolyTransitionPhase = 'loop' | 'seam' | 'out' | 'in';
 
 export interface TroolyTuning {
   guideWidth?: number; // default 2.8
@@ -18,20 +24,24 @@ export interface TroolyTuning {
 }
 
 export interface TroolyLoaderProps {
-  /** Current Agent state. All transitions morph smoothly over 240 arc-length vertices. */
+  /** Current semantic Agent state. */
   state?: TroolyAgentState;
   /** Square canvas size in CSS pixels (recommended ~1.5x adjacent text size, e.g., 24–32px inline). */
   size?: number;
   /** Light or dark surface preset for exact opaque background-ink tone mixing (zero alpha beading). */
   theme?: 'light' | 'dark';
+  /** Transition choreography: 'hub' = seam -> crossing-hub -> bloom (inspired by corner-dots), 'direct' = immediate 240-pt morph. */
+  transitionMode?: TroolyTransitionMode;
   /** Optional custom ink hex color (defaults to #121926 light / #F0F3F8 dark). */
   inkColor?: string;
   /** Optional custom surface background hex color used for opaque mixing. */
   bgColor?: string;
   /** Optional custom restrained error hex color (defaults to #D92D20 light / #F97066 dark). */
   errorColor?: string;
-  /** Optional kubai-compatible motion/stroke tuning overrides. */
+  /** Optional rendering/motion tuning overrides. */
   tuning?: TroolyTuning;
+  /** Optional callback fired when transition phase changes ('loop' | 'seam' | 'out' | 'in'). */
+  onPhaseChange?: (phase: TroolyTransitionPhase) => void;
   /** Optional className on wrapper span. */
   className?: string;
   /** Accessible status label announced to screen readers. */
@@ -39,29 +49,31 @@ export interface TroolyLoaderProps {
 }
 
 // ============================================================================
-// trooly Agent Loader — Pure kubai-agent-loaders Craft × Horizontal Lemniscate Family
+// trooly Agent Loader v6 — kubai Liquid-Mercury Craft × corner-dots Grammar
 //
-// Rendering Physics (faithful to kubai-agent-loaders):
-//   - 64x64 logical square, center (32, 32), safe radius <= 26, HiDPI 2x–3x Canvas
-//   - Full closed curve guide: 2.8 units wide at 16% opaque-mixed ink
-//   - Tapered liquid-mercury trail (tail s=0 -> head s=1):
-//       tone  = 16% + 84% * s^1.6  (OPAQUE mix of bg & ink — zero dark overlap beads!)
-//       width = 2.8 + 2.4 * s^1.1  (grows seamlessly out of guide into 5.2u head)
-//   - 240-point uniform arc-length resampling + shortest-path alignment over 520ms ease-out cubic
-//   - Zero flat 2D propeller spin, zero cliché checkmarks/crosses, zero garish VFX
-//
-// Horizontal Lemniscate Family:
-//   - Idle:     Pristine slender (3.4u) trooly asymmetric ∞
-//   - Thinking: trooly asymmetric ∞ (1 head, 60 u/s, trail 28%, guide 100%)
-//   - Working:  Balanced 3-loop horizontal infinity chain (2 heads 180° apart, 96 u/s, trail 22%)
-//   - Waiting:  Relaxed horizontal Cassini peanut oval (1 head, 26 u/s, trail 42%, guide 60%)
-//   - Done:     Morphs back to trooly ∞ while trail smoothly seals to 100% crisp solid logo
-//   - Error:    Settles to trooly ∞ in sole restrained crimson + damped shake 1.6·sin(14πt)·e^(-7t)
+// Combines:
+//   1. Exact kubai-agent-loaders 64x64 HiDPI Canvas opaque-mix rendering (256-LUT, zero GC):
+//      2.8u 16% guide rail + silky 2.8->5.2u tapered liquid-mercury trail(s), zero alpha beads.
+//   2. Pure Horizontal Lemniscate Family (zero weird shapes, zero ✓/✕, zero flat 2D spin):
+//      - idle:     Pristine slender (3.4u) trooly asymmetric ∞
+//      - thinking: trooly asymmetric ∞ · 1 steady mercury head (60 u/s, 28% trail)
+//      - search:   trooly asymmetric ∞ · monotone time warp (fast left charge, broad right sweep)
+//                  + smaller counter-returning carousel bead
+//      - write:    trooly asymmetric ∞ · subtle left->right squash-and-stretch keystroke breath
+//      - code:     Balanced 3-loop horizontal infinity chain · 2 quintic beat-quantized relay heads
+//      - parallel: Balanced symmetric ∞ · 3 equidistant (120°) agile short mercury beads
+//      - waiting:  Relaxed horizontal Cassini peanut oval · 60% dimmed guide · slow 42% long trail
+//      - done:     Morphs back to trooly ∞ while trail smoothly seals to 100% crisp solid logo
+//      - error:    Settles on trooly ∞ in sole restrained crimson + damped shake 1.6·sin(14πt)·e^(-7t)
+//   3. corner-dots Seam-Aware Crossing-Hub State Machine:
+//      seam (glide cleanly to crossing) -> out (0.16s condense to crossing hub) ->
+//      switch -> in (0.22s bloom into new state) -> loop
 // ============================================================================
 
 const N_PTS = 240;
 const CX = 32;
 const CY = 32;
+const TAU = Math.PI * 2;
 
 const TROOLY_FIT = {
   sx: 14.20956,
@@ -78,82 +90,71 @@ const TROOLY_FIT = {
   midY: -1.5552,
 } as const;
 
-type Pt = { x: number; y: number };
 type RGB = [number, number, number];
-type ShapeKey = 'trooly' | 'chain3' | 'cassini_peanut';
+type ShapeKey = 'trooly' | 'sym_inf' | 'chain3' | 'cassini_peanut';
 
 interface StateSpec {
   shape: ShapeKey;
   speed: number; // logical units / second along arc length
-  trail: number; // fraction of total curve [0..1]
+  trail: number; // fraction of curve [0..1]
   guide: number; // guide strength [0..1]
-  head2: number; // secondary 180-deg head prominence [0..1]
-  solid: number; // 1 = crisp solid 3.4u trooly logo (Idle/Done/Error), 0 = guided liquid trail
-  isError: number; // 1 = sole restrained crimson accent
+  heads: number; // 1, 2, or 3 active heads
+  solid: number; // 1 = crisp solid 3.4u logo, 0 = liquid trail
+  isError: number;
+  timeWarp: number; // Search monotone time warp strength
+  carousel: number; // Search smaller counter-head prominence
+  squash: number; // Write keycap-like left->right elastic squash-stretch
+  beatRelay: number; // Code quintic beat-quantized alternating escapement
+  seams: number[]; // Clean loop fractions [0..1) for Hub transitions
 }
 
 const STATE_SPECS: Record<TroolyAgentState, StateSpec> = {
   idle: {
-    shape: 'trooly',
-    speed: 0,
-    trail: 0.28,
-    guide: 1.0,
-    head2: 0,
-    solid: 1.0,
-    isError: 0,
+    shape: 'trooly', speed: 0, trail: 0.28, guide: 1.0, heads: 0, solid: 1.0,
+    isError: 0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 0, seams: [0],
   },
   thinking: {
-    shape: 'trooly',
-    speed: 60,
-    trail: 0.28,
-    guide: 1.0,
-    head2: 0,
-    solid: 0,
-    isError: 0,
+    shape: 'trooly', speed: 60, trail: 0.28, guide: 1.0, heads: 1, solid: 0,
+    isError: 0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.70],
   },
-  working: {
-    shape: 'chain3',
-    speed: 96,
-    trail: 0.22,
-    guide: 1.0,
-    head2: 1.0,
-    solid: 0,
-    isError: 0,
+  search: {
+    shape: 'trooly', speed: 78, trail: 0.24, guide: 1.0, heads: 1, solid: 0,
+    isError: 0, timeWarp: 1.0, carousel: 1.0, squash: 0, beatRelay: 0, seams: [0, 0.5],
+  },
+  write: {
+    shape: 'trooly', speed: 74, trail: 0.25, guide: 1.0, heads: 1, solid: 0,
+    isError: 0, timeWarp: 0.25, carousel: 0, squash: 1.0, beatRelay: 0, seams: [0, 0.5],
+  },
+  code: {
+    shape: 'chain3', speed: 92, trail: 0.21, guide: 1.0, heads: 2, solid: 0,
+    isError: 0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 1.0, seams: [0, 0.25, 0.5, 0.75],
+  },
+  parallel: {
+    shape: 'sym_inf', speed: 104, trail: 0.13, guide: 1.0, heads: 3, solid: 0,
+    isError: 0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.333, 0.667],
   },
   waiting: {
-    shape: 'cassini_peanut',
-    speed: 26,
-    trail: 0.42,
-    guide: 0.6,
-    head2: 0,
-    solid: 0,
-    isError: 0,
+    shape: 'cassini_peanut', speed: 26, trail: 0.42, guide: 0.6, heads: 1, solid: 0,
+    isError: 0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.5],
   },
   done: {
-    shape: 'trooly',
-    speed: 0,
-    trail: 1.0,
-    guide: 1.0,
-    head2: 0,
-    solid: 1.0,
-    isError: 0,
+    shape: 'trooly', speed: 0, trail: 1.0, guide: 1.0, heads: 0, solid: 1.0,
+    isError: 0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 0, seams: [0],
   },
   error: {
-    shape: 'trooly',
-    speed: 0,
-    trail: 0.28,
-    guide: 1.0,
-    head2: 0,
-    solid: 1.0,
-    isError: 1.0,
+    shape: 'trooly', speed: 0, trail: 0.28, guide: 1.0, heads: 0, solid: 1.0,
+    isError: 1.0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 0, seams: [0],
   },
 };
 
 const STATE_LABELS: Record<TroolyAgentState, string> = {
   idle: 'Trooly ready',
   thinking: 'Trooly thinking',
-  working: 'Trooly working',
-  waiting: 'Trooly waiting for input',
+  search: 'Trooly searching',
+  write: 'Trooly writing',
+  code: 'Trooly coding',
+  parallel: 'Trooly running parallel tools',
+  waiting: 'Trooly waiting for approval',
   done: 'Trooly completed',
   error: 'Trooly encountered an error',
 };
@@ -165,207 +166,239 @@ function parseHex(hex: string): RGB {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function mixRgb(a: RGB, b: RGB, t: number): RGB {
-  const c = Math.max(0, Math.min(1, t));
-  return [
-    a[0] + (b[0] - a[0]) * c,
-    a[1] + (b[1] - a[1]) * c,
-    a[2] + (b[2] - a[2]) * c,
-  ];
+function buildLUT(bg: RGB, fg: RGB): string[] {
+  const lut = new Array<string>(256);
+  const br = bg[0], bgc = bg[1], bb = bg[2];
+  const dr = fg[0] - br, dg = fg[1] - bgc, db = fg[2] - bb;
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    lut[i] = `rgb(${(br + dr * t + 0.5) | 0},${(bgc + dg * t + 0.5) | 0},${(bb + db * t + 0.5) | 0})`;
+  }
+  return lut;
 }
 
-function mixRgbStr(bg: RGB, fg: RGB, t: number): string {
-  const c = Math.max(0, Math.min(1, t));
-  const r = Math.round(bg[0] + (fg[0] - bg[0]) * c);
-  const g = Math.round(bg[1] + (fg[1] - bg[1]) * c);
-  const b = Math.round(bg[2] + (fg[2] - bg[2]) * c);
-  return `rgb(${r},${g},${b})`;
+function mixDynamicStr(bg: RGB, ink: RGB, err: RGB, errMix: number, tone: number): string {
+  const t = tone < 0 ? 0 : tone > 1 ? 1 : tone;
+  const fr = ink[0] + (err[0] - ink[0]) * errMix;
+  const fg = ink[1] + (err[1] - ink[1]) * errMix;
+  const fb = ink[2] + (err[2] - ink[2]) * errMix;
+  return `rgb(${(bg[0] + (fr - bg[0]) * t + 0.5) | 0},${(bg[1] + (fg - bg[1]) * t + 0.5) | 0},${(bg[2] + (fb - bg[2]) * t + 0.5) | 0})`;
 }
 
 function easeOutCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return 1 - Math.pow(1 - c, 3);
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  const inv = 1 - c;
+  return 1 - inv * inv * inv;
 }
 
-/** Resamples any closed dense polyline into N evenly spaced points by arc length. */
-function resampleClosed(raw: Pt[], N: number): { pts: Pt[]; totalLen: number } {
-  const M = raw.length;
+function easeInCubic(t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * c;
+}
+
+/** Quintic smootherstep (6t^5 - 15t^4 + 10t^3) used by corner-dots 'code' beat swaps. */
+function quinticEase(t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * c * (c * (6 * c - 15) + 10);
+}
+
+function resampleToF32(rx: Float64Array, ry: Float64Array, M: number, N: number) {
   const cum = new Float64Array(M + 1);
   let total = 0;
   for (let i = 0; i < M; i++) {
-    const a = raw[i];
-    const b = raw[(i + 1) % M];
-    total += Math.hypot(b.x - a.x, b.y - a.y);
+    const j = (i + 1) % M;
+    total += Math.hypot(rx[j] - rx[i], ry[j] - ry[i]);
     cum[i + 1] = total;
   }
-  const pts: Pt[] = new Array(N);
+  const pts = new Float32Array(N * 2);
   let seg = 0;
   for (let i = 0; i < N; i++) {
     const target = (i / N) * total;
     while (seg < M - 1 && cum[seg + 1] < target) seg++;
-    const span = Math.max(1e-8, cum[seg + 1] - cum[seg]);
-    const frac = (target - cum[seg]) / span;
-    const a = raw[seg];
-    const b = raw[(seg + 1) % M];
-    pts[i] = { x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac };
+    const span = cum[seg + 1] - cum[seg];
+    const frac = span > 1e-8 ? (target - cum[seg]) / span : 0;
+    const nxt = (seg + 1) % M;
+    pts[i * 2] = rx[seg] + (rx[nxt] - rx[seg]) * frac;
+    pts[i * 2 + 1] = ry[seg] + (ry[nxt] - ry[seg]) * frac;
   }
   return { pts, totalLen: total };
 }
 
-/** 1. Canonical fitted trooly asymmetric infinity (half-width 25.0 inside 64x64). */
-function generateTroolyRaw(): Pt[] {
+function buildShapes() {
   const M = 720;
-  const raw: Pt[] = new Array(M);
+  const rx = new Float64Array(M);
+  const ry = new Float64Array(M);
+
+  // 1. Canonical trooly asymmetric infinity (index 0 = exact crossing heading UP-RIGHT)
   const scale = 50.0 / TROOLY_FIT.rawW;
   const cr = Math.cos(TROOLY_FIT.rot);
   const sr = Math.sin(TROOLY_FIT.rot);
   for (let i = 0; i < M; i++) {
-    // Walk backwards from PI -> -PI so the head soars UP-RIGHT out of the crossing
-    const u = Math.PI - (i / M) * Math.PI * 2;
-    const s = Math.sin(u);
-    const c = Math.cos(u);
-    const denomB = 1.0 + TROOLY_FIT.gamma * c * c;
-    const bx = s / denomB;
-    const by = (s * c) / denomB;
+    const u = Math.PI - (i / M) * TAU;
+    const s = Math.sin(u), c = Math.cos(u);
+    const denom = 1.0 + TROOLY_FIT.gamma * c * c;
+    const bx = s / denom, by = (s * c) / denom;
     const persp = 1.0 / (1.0 - TROOLY_FIT.p * bx);
-    const px =
-      TROOLY_FIT.sx * bx * persp +
-      TROOLY_FIT.c2x * Math.cos(2 * u) +
-      TROOLY_FIT.s2x * Math.sin(2 * u);
-    const py =
-      TROOLY_FIT.sy * by * persp +
-      TROOLY_FIT.c2y * Math.cos(2 * u) +
-      TROOLY_FIT.s3y * Math.sin(3 * u);
-    const rx = px * cr - py * sr;
-    const ry = px * sr + py * cr;
-    raw[i] = {
-      x: CX + (rx - TROOLY_FIT.midX) * scale,
-      y: CY + (ry - TROOLY_FIT.midY) * scale,
-    };
+    const px = TROOLY_FIT.sx * bx * persp + TROOLY_FIT.c2x * Math.cos(2 * u) + TROOLY_FIT.s2x * Math.sin(2 * u);
+    const py = TROOLY_FIT.sy * by * persp + TROOLY_FIT.c2y * Math.cos(2 * u) + TROOLY_FIT.s3y * Math.sin(3 * u);
+    rx[i] = CX + (px * cr - py * sr - TROOLY_FIT.midX) * scale;
+    ry[i] = CY + (px * sr + py * cr - TROOLY_FIT.midY) * scale;
   }
-  return raw;
-}
+  const trooly = resampleToF32(rx, ry, M, N_PTS);
+  const hubX = trooly.pts[0];
+  const hubY = trooly.pts[1];
 
-/** 2. Balanced Horizontal 3-Loop Infinity Chain (loop widths ~16.9 : 18.2 : 16.9, half-width 25.5). */
-function generateChain3Raw(): Pt[] {
-  const M = 720;
-  const raw: Pt[] = new Array(M);
+  // 2. Balanced Symmetric Infinity (Lemniscate of Bernoulli for 3-bead Parallel tools)
   for (let i = 0; i < M; i++) {
-    const t = (i / M) * Math.PI * 2;
-    const x = 25.5 * ((Math.cos(t) + 0.11 * Math.cos(3 * t)) / 1.11);
-    const y = 12.6 * Math.sin(3 * t);
-    raw[i] = { x: CX + x, y: CY + y };
+    const u = Math.PI - (i / M) * TAU;
+    const s = Math.sin(u), c = Math.cos(u);
+    const denom = 1.0 + 0.35 * c * c;
+    rx[i] = CX + 25.0 * (s / denom);
+    ry[i] = CY + 23.5 * ((s * c) / denom);
   }
-  return raw;
-}
+  const sym_inf = resampleToF32(rx, ry, M, N_PTS);
 
-/** 3. Authentic Horizontal Cassini Peanut Oval (c = 1.15a, relaxed open-waisted infinity cradle). */
-function generateCassiniPeanutRaw(): Pt[] {
-  const M = 720;
-  const raw: Pt[] = new Array(M);
+  // 3. Balanced Horizontal 3-Loop Infinity Chain (Code)
+  for (let i = 0; i < M; i++) {
+    const t = (i / M) * TAU;
+    rx[i] = CX + 25.5 * ((Math.cos(t) + 0.11 * Math.cos(3 * t)) / 1.11);
+    ry[i] = CY + 12.6 * Math.sin(3 * t);
+  }
+  const chain3 = resampleToF32(rx, ry, M, N_PTS);
+
+  // 4. Horizontal Cassini Peanut Oval (Waiting)
   const ratio = 1.15;
-  const r4 = Math.pow(ratio, 4);
-  const maxR = Math.sqrt(1 + ratio * ratio);
-  const scale = 24.8 / maxR;
+  const r4 = ratio * ratio * ratio * ratio;
+  const cScale = 24.8 / Math.sqrt(1 + ratio * ratio);
   for (let i = 0; i < M; i++) {
-    const th = (i / M) * Math.PI * 2;
-    const cos2 = Math.cos(2 * th);
-    const sin2 = Math.sin(2 * th);
-    const r = Math.sqrt(Math.max(0, cos2 + Math.sqrt(Math.max(0, r4 - sin2 * sin2)))) * scale;
-    raw[i] = {
-      x: CX + r * Math.cos(th),
-      y: CY + r * Math.sin(th),
-    };
+    const th = (i / M) * TAU;
+    const c2 = Math.cos(2 * th), s2 = Math.sin(2 * th);
+    const r = Math.sqrt(Math.max(0, c2 + Math.sqrt(Math.max(0, r4 - s2 * s2)))) * cScale;
+    rx[i] = CX + r * Math.cos(th);
+    ry[i] = CY + r * Math.sin(th);
   }
-  return raw;
+  const cassini_peanut = resampleToF32(rx, ry, M, N_PTS);
+
+  return { trooly, sym_inf, chain3, cassini_peanut, hubX, hubY };
 }
 
-const SHAPES: Record<ShapeKey, { pts: Pt[]; totalLen: number }> = {
-  trooly: resampleClosed(generateTroolyRaw(), N_PTS),
-  chain3: resampleClosed(generateChain3Raw(), N_PTS),
-  cassini_peanut: resampleClosed(generateCassiniPeanutRaw(), N_PTS),
-};
+const SHAPES = buildShapes();
 
-/** Finds cyclic index shift & orientation minimizing squared vertex travel during morphs. */
-function findOptimalAlignment(from: Pt[], to: Pt[]): { aligned: Pt[]; shift: number; rev: boolean } {
-  const N = from.length;
-  let bestShift = 0;
-  let bestRev = false;
-  let bestCost = Infinity;
-
-  for (const rev of [false, true]) {
-    for (let k = 0; k < N; k += 4) {
+function alignToBuffer(from: Float32Array, to: Float32Array, dst: Float32Array) {
+  let bestShift = 0, bestRev = false, bestCost = Infinity;
+  for (let r = 0; r < 2; r++) {
+    const rev = r === 1;
+    for (let k = 0; k < N_PTS; k += 4) {
       let cost = 0;
-      for (let i = 0; i < N; i += 4) {
-        const idx = rev ? (k - i + N) % N : (i + k) % N;
-        const dx = from[i].x - to[idx].x;
-        const dy = from[i].y - to[idx].y;
+      for (let i = 0; i < N_PTS; i += 4) {
+        const idx = rev ? (k - i + N_PTS) % N_PTS : (i + k) % N_PTS;
+        const dx = from[i * 2] - to[idx * 2];
+        const dy = from[i * 2 + 1] - to[idx * 2 + 1];
         cost += dx * dx + dy * dy;
       }
-      if (cost < bestCost) {
-        bestCost = cost;
-        bestShift = k;
-        bestRev = rev;
-      }
+      if (cost < bestCost) { bestCost = cost; bestShift = k; bestRev = rev; }
     }
   }
-
   let refined = bestShift;
   bestCost = Infinity;
   for (let dk = -4; dk <= 4; dk++) {
-    const k = (bestShift + dk + N) % N;
+    const k = (bestShift + dk + N_PTS) % N_PTS;
     let cost = 0;
-    for (let i = 0; i < N; i += 2) {
-      const idx = bestRev ? (k - i + N) % N : (i + k) % N;
-      const dx = from[i].x - to[idx].x;
-      const dy = from[i].y - to[idx].y;
+    for (let i = 0; i < N_PTS; i += 2) {
+      const idx = bestRev ? (k - i + N_PTS) % N_PTS : (i + k) % N_PTS;
+      const dx = from[i * 2] - to[idx * 2];
+      const dy = from[i * 2 + 1] - to[idx * 2 + 1];
       cost += dx * dx + dy * dy;
     }
-    if (cost < bestCost) {
-      bestCost = cost;
-      refined = k;
-    }
+    if (cost < bestCost) { bestCost = cost; refined = k; }
   }
-
-  const aligned: Pt[] = new Array(N);
-  for (let i = 0; i < N; i++) {
-    const idx = bestRev ? (refined - i + N) % N : (i + refined) % N;
-    aligned[i] = { x: to[idx].x, y: to[idx].y };
+  for (let i = 0; i < N_PTS; i++) {
+    const idx = bestRev ? (refined - i + N_PTS) % N_PTS : (i + refined) % N_PTS;
+    dst[i * 2] = to[idx * 2];
+    dst[i * 2 + 1] = to[idx * 2 + 1];
   }
-  return { aligned, shift: refined, rev: bestRev };
+  return { shift: refined, rev: bestRev };
 }
 
-function samplePolyline(pts: Pt[], fIdx: number): Pt {
-  const N = pts.length;
-  const w = ((fIdx % N) + N) % N;
-  const i0 = Math.floor(w);
-  const i1 = (i0 + 1) % N;
-  const t = w - i0;
-  return {
-    x: pts[i0].x + (pts[i1].x - pts[i0].x) * t,
-    y: pts[i0].y + (pts[i1].y - pts[i0].y) * t,
-  };
+/** Monotone smooth time warp (inspired by corner-dots search): quick charge on left small loop, expansive glide across right large loop. */
+function applyTimeWarp(u01: number, strength: number): number {
+  if (strength <= 0.005) return u01;
+  const a = u01 * TAU;
+  const warped = (a + 0.34 * (1 - Math.cos(a)) - 0.16 * Math.sin(a)) / TAU;
+  return ((u01 + (warped - u01) * strength) % 1 + 1) % 1;
+}
+
+/** Beat-quantized alternating escapement (inspired by corner-dots code): 2 beats per lap, head 0 leaps on beat 0 while head 1 coasts, then swap! */
+function applyBeatRelay(u01: number, isSecondHead: boolean, strength: number): number {
+  const linear = (u01 + (isSecondHead ? 0.5 : 0)) % 1;
+  if (strength <= 0.005) return linear;
+  const phase2 = u01 * 2; // [0..2) -> 2 alternating beats
+  const beat = Math.floor(phase2) % 2;
+  const frac = phase2 - Math.floor(phase2);
+  const myBeat = isSecondHead ? 1 : 0;
+  // Active head leaps 0.42 of the loop with crisp quintic easing; resting head gently coasts 0.08
+  const baseHalf = isSecondHead ? 0.5 : 0.0;
+  let rel = 0;
+  if (beat === myBeat) {
+    rel = (beat === 1 && !isSecondHead ? 0.5 : 0) + 0.42 * quinticEase(frac);
+  } else {
+    const prevDone = beat === 1 && !isSecondHead ? 0.42 : beat === 0 && isSecondHead ? 0.42 : 0;
+    rel = prevDone + 0.08 * frac;
+  }
+  // Exact continuous wrap across both halves:
+  // On beat 0: head 0 advances [0 -> 0.42], head 1 coasts [0.50 -> 0.58]
+  // On beat 1: head 0 coasts [0.42 -> 0.50], head 1 advances [0.58 -> 1.00]
+  const beatPos = isSecondHead
+    ? (beat === 0 ? 0.5 + 0.08 * frac : 0.58 + 0.42 * quinticEase(frac))
+    : (beat === 0 ? 0.42 * quinticEase(frac) : 0.42 + 0.08 * frac);
+  // Short modular lerp between linear and beatPos
+  let diff = beatPos - linear;
+  if (diff > 0.5) diff -= 1;
+  if (diff < -0.5) diff += 1;
+  return ((linear + diff * strength) % 1 + 1) % 1;
 }
 
 export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
   state = 'thinking',
   size = 30,
   theme = 'light',
+  transitionMode = 'hub',
   inkColor,
   bgColor,
   errorColor,
   tuning,
+  onPhaseChange,
   className,
   ariaLabel,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const propsRef = useRef({ state, size, theme, inkColor, bgColor, errorColor, tuning });
-  propsRef.current = { state, size, theme, inkColor, bgColor, errorColor, tuning };
+  const propsRef = useRef({
+    state,
+    size,
+    theme,
+    transitionMode,
+    inkColor,
+    bgColor,
+    errorColor,
+    tuning,
+    onPhaseChange,
+  });
+  propsRef.current = {
+    state,
+    size,
+    theme,
+    transitionMode,
+    inkColor,
+    bgColor,
+    errorColor,
+    tuning,
+    onPhaseChange,
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
     const reducedMotion =
@@ -373,27 +406,77 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    let prevState: TroolyAgentState = propsRef.current.state;
-    const initSpec = STATE_SPECS[prevState];
+    let displayedState: TroolyAgentState = propsRef.current.state;
+    let queuedState: TroolyAgentState | null = null;
+    let lastRequested: TroolyAgentState = propsRef.current.state;
 
+    let transPhase: TroolyTransitionPhase = 'loop';
+    let transElapsed = 0;
+    let seamWait = 0;
+    const OUT_DUR = 0.16;
+    const IN_DUR = 0.22;
+
+    const setPhase = (p: TroolyTransitionPhase) => {
+      if (p !== transPhase) {
+        transPhase = p;
+        propsRef.current.onPhaseChange?.(p);
+      }
+    };
+
+    const initSpec = STATE_SPECS[displayedState];
     let activeShape: ShapeKey = initSpec.shape;
-    let fromPts: Pt[] = SHAPES[activeShape].pts.map((p) => ({ ...p }));
-    let toPts: Pt[] = SHAPES[activeShape].pts.map((p) => ({ ...p }));
-    let currentPts: Pt[] = toPts.map((p) => ({ ...p }));
+    const fromPts = new Float32Array(SHAPES[activeShape].pts);
+    const toPts = new Float32Array(SHAPES[activeShape].pts);
+    const curPts = new Float32Array(SHAPES[activeShape].pts);
+    const drawPts = new Float32Array(SHAPES[activeShape].pts);
     let morphProgress = 1;
     let currentArcLen = SHAPES[activeShape].totalLen;
 
     let speed = initSpec.speed;
     let trail = initSpec.trail;
     let guide = initSpec.guide;
-    let head2Weight = initSpec.head2;
+    let h2Weight = initSpec.heads >= 2 ? 1 : 0;
+    let h3Weight = initSpec.heads >= 3 ? 1 : 0;
+    let carouselWeight = initSpec.carousel;
+    let timeWarpWeight = initSpec.timeWarp;
+    let squashWeight = initSpec.squash;
+    let beatWeight = initSpec.beatRelay;
     let solidMix = initSpec.solid;
     let errorMix = initSpec.isError;
-    let headPos = 0;
 
-    // One-shot closure sweep when entering Done & damped shake when entering Error
-    let doneSealProgress = prevState === 'done' ? 1 : 0;
+    // Track active crossing-hub anchor (trooly crossing vs symmetric center)
+    const hubForShape = (s: ShapeKey): [number, number] =>
+      s === 'trooly' ? [SHAPES.hubX, SHAPES.hubY] : [CX, CY];
+    let [curHubX, curHubY] = hubForShape(activeShape);
+
+    let headPos = 0; // [0..N_PTS)
+    let writeClock = 0;
+    let doneSealProgress = displayedState === 'done' ? 1 : 0;
     let errorShakeTime = 99;
+
+    // Cached LUTs
+    let cachedKey = '';
+    let inkLUT: string[] = [];
+    let errLUT: string[] = [];
+    let bgRgb: RGB = [255, 255, 255];
+    let inkRgb: RGB = [18, 25, 38];
+    let errRgb: RGB = [217, 45, 32];
+
+    const commitState = (next: TroolyAgentState) => {
+      const nextSpec = STATE_SPECS[next];
+      if (nextSpec.shape !== activeShape) {
+        fromPts.set(curPts);
+        const { shift, rev } = alignToBuffer(fromPts, SHAPES[nextSpec.shape].pts, toPts);
+        headPos = rev
+          ? ((shift - headPos) % N_PTS + N_PTS) % N_PTS
+          : ((headPos - shift) % N_PTS + N_PTS) % N_PTS;
+        activeShape = nextSpec.shape;
+        morphProgress = reducedMotion ? 1 : 0;
+      }
+      if (next === 'done') doneSealProgress = reducedMotion ? 1 : 0;
+      if (next === 'error') errorShakeTime = reducedMotion ? 99 : 0;
+      displayedState = next;
+    };
 
     let lastNow = performance.now();
     let rafId = 0;
@@ -411,7 +494,20 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
       const morphSec = Math.max(0.05, (t.morphMs ?? 520) / 1000);
       const speedMul = t.speedScale ?? 1.0;
 
-      // Sync HiDPI canvas
+      // Refresh LUT only if theme/colors changed
+      const bgHex = cfg.bgColor ?? (cfg.theme === 'dark' ? '#13161E' : '#FFFFFF');
+      const inkHex = cfg.inkColor ?? (cfg.theme === 'dark' ? '#F0F3F8' : '#121926');
+      const errHex = cfg.errorColor ?? (cfg.theme === 'dark' ? '#F97066' : '#D92D20');
+      const key = `${bgHex}|${inkHex}|${errHex}`;
+      if (key !== cachedKey) {
+        cachedKey = key;
+        bgRgb = parseHex(bgHex);
+        inkRgb = parseHex(inkHex);
+        errRgb = parseHex(errHex);
+        inkLUT = buildLUT(bgRgb, inkRgb);
+        errLUT = buildLUT(bgRgb, errRgb);
+      }
+
       const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
       const px = Math.round(cfg.size * dpr);
       if (canvas.width !== px || canvas.height !== px) {
@@ -419,153 +515,274 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
         canvas.height = px;
       }
 
-      const bgRgb = parseHex(cfg.bgColor ?? (cfg.theme === 'dark' ? '#13161E' : '#FFFFFF'));
-      const inkRgb = parseHex(cfg.inkColor ?? (cfg.theme === 'dark' ? '#F0F3F8' : '#121926'));
-      const errRgb = parseHex(cfg.errorColor ?? (cfg.theme === 'dark' ? '#F97066' : '#D92D20'));
-
-      // Detect state transitions
-      if (cfg.state !== prevState) {
-        const nextSpec = STATE_SPECS[cfg.state];
-        if (nextSpec.shape !== activeShape) {
-          const rawTarget = SHAPES[nextSpec.shape].pts;
-          const { aligned, shift, rev } = findOptimalAlignment(currentPts, rawTarget);
-          fromPts = currentPts.map((p) => ({ ...p }));
-          toPts = aligned;
-          headPos = rev
-            ? ((shift - headPos) % N_PTS + N_PTS) % N_PTS
-            : ((headPos - shift) % N_PTS + N_PTS) % N_PTS;
-          activeShape = nextSpec.shape;
-          morphProgress = reducedMotion ? 1 : 0;
+      // Detect new target state request
+      if (cfg.state !== lastRequested) {
+        lastRequested = cfg.state;
+        if (reducedMotion || cfg.transitionMode === 'direct' || cfg.state === 'error' || displayedState === 'idle') {
+          queuedState = null;
+          setPhase('loop');
+          commitState(cfg.state);
+        } else {
+          queuedState = cfg.state;
+          if (transPhase === 'loop') {
+            setPhase('seam');
+            seamWait = 0;
+          }
         }
-        if (cfg.state === 'done') {
-          doneSealProgress = reducedMotion ? 1 : 0;
-        }
-        if (cfg.state === 'error') {
-          errorShakeTime = reducedMotion ? 99 : 0;
-        }
-        prevState = cfg.state;
       }
 
-      const spec = STATE_SPECS[cfg.state];
-      // Exact kubai-agent-loaders follow rates: x7 normal, x16 into Error, x4 into Done
+      // Seam -> Out -> Crossing-Hub -> In -> Loop state machine (corner-dots choreography)
+      let hubCondense = 0; // 0 = normal, 1 = gathered at crossing hub
+      if (transPhase === 'seam') {
+        seamWait += dt;
+        const u01 = headPos / N_PTS;
+        const seams = STATE_SPECS[displayedState].seams;
+        let nearSeam = false;
+        for (let i = 0; i < seams.length; i++) {
+          let d = Math.abs(u01 - seams[i]);
+          if (d > 0.5) d = 1 - d;
+          if (d < 0.045) { nearSeam = true; break; }
+        }
+        // Cap seam wait at 0.28s so UI responsiveness always feels instantaneous!
+        if (nearSeam || seamWait > 0.28 || speed < 5) {
+          setPhase('out');
+          transElapsed = 0;
+        }
+      } else if (transPhase === 'out') {
+        transElapsed += dt;
+        const p = Math.min(1, transElapsed / OUT_DUR);
+        hubCondense = easeInCubic(p);
+        if (p >= 1) {
+          if (queuedState) {
+            commitState(queuedState);
+            queuedState = null;
+          }
+          // Reset head cleanly at crossing hub (phase 0) so the new state blooms straight out of the crossing!
+          headPos = 0;
+          setPhase('in');
+          transElapsed = 0;
+          hubCondense = 1;
+        }
+      } else if (transPhase === 'in') {
+        transElapsed += dt;
+        const p = Math.min(1, transElapsed / IN_DUR);
+        hubCondense = 1 - easeOutCubic(p);
+        if (p >= 1) {
+          hubCondense = 0;
+          if (queuedState && queuedState !== displayedState) {
+            setPhase('seam');
+            seamWait = 0;
+          } else {
+            queuedState = null;
+            setPhase('loop');
+          }
+        }
+      }
+
+      const spec = STATE_SPECS[displayedState];
       const rate =
-        cfg.state === 'error'
+        displayedState === 'error'
           ? Math.min(1, dt * 16)
-          : cfg.state === 'done'
+          : displayedState === 'done'
             ? Math.min(1, dt * 4)
             : Math.min(1, dt * 7);
 
-      const targetSpeed = spec.speed * speedMul;
-      speed += (targetSpeed - speed) * rate;
+      speed += (spec.speed * speedMul - speed) * rate;
       guide += (spec.guide - guide) * rate;
-      head2Weight += (spec.head2 - head2Weight) * Math.min(1, dt * 8);
+      h2Weight += ((spec.heads >= 2 ? 1 : 0) - h2Weight) * Math.min(1, dt * 8);
+      h3Weight += ((spec.heads >= 3 ? 1 : 0) - h3Weight) * Math.min(1, dt * 8);
+      carouselWeight += (spec.carousel - carouselWeight) * Math.min(1, dt * 8);
+      timeWarpWeight += (spec.timeWarp - timeWarpWeight) * Math.min(1, dt * 7);
+      squashWeight += (spec.squash - squashWeight) * Math.min(1, dt * 7);
+      beatWeight += (spec.beatRelay - beatWeight) * Math.min(1, dt * 7);
       errorMix += (spec.isError - errorMix) * Math.min(1, dt * 11);
 
-      // In Done: smoothly expand trail from current % -> 100% over 460ms, then blend solidMix cleanly to 1
-      if (cfg.state === 'done') {
+      if (displayedState === 'done') {
         doneSealProgress = Math.min(1, doneSealProgress + dt / 0.46);
-        const sealEase = easeOutCubic(doneSealProgress);
         trail += (1.0 - trail) * Math.min(1, dt * 9.5);
-        solidMix += (sealEase - solidMix) * Math.min(1, dt * 10);
+        solidMix += (easeOutCubic(doneSealProgress) - solidMix) * Math.min(1, dt * 10);
       } else {
         trail += (spec.trail - trail) * rate;
         solidMix += (spec.solid - solidMix) * Math.min(1, dt * 8);
       }
 
-      // 240-point morph update (520ms ease-out cubic)
+      // 240-pt base morph
       if (morphProgress < 1) {
         morphProgress = Math.min(1, morphProgress + dt / morphSec);
+        const m = easeOutCubic(morphProgress);
+        for (let i = 0; i < N_PTS * 2; i++) curPts[i] = fromPts[i] + (toPts[i] - fromPts[i]) * m;
+        let lenSum = 0;
+        for (let i = 0; i < N_PTS; i++) {
+          const j = (i + 1) % N_PTS;
+          lenSum += Math.hypot(curPts[j * 2] - curPts[i * 2], curPts[j * 2 + 1] - curPts[i * 2 + 1]);
+        }
+        currentArcLen = lenSum > 10 ? lenSum : 10;
       }
-      const mEase = easeOutCubic(morphProgress);
-      let lenSum = 0;
-      for (let i = 0; i < N_PTS; i++) {
-        currentPts[i].x = fromPts[i].x + (toPts[i].x - fromPts[i].x) * mEase;
-        currentPts[i].y = fromPts[i].y + (toPts[i].y - fromPts[i].y) * mEase;
-      }
-      for (let i = 0; i < N_PTS; i++) {
-        const a = currentPts[i];
-        const b = currentPts[(i + 1) % N_PTS];
-        lenSum += Math.hypot(b.x - a.x, b.y - a.y);
-      }
-      currentArcLen = Math.max(10, lenSum);
 
       if (!reducedMotion) {
         headPos = (headPos + (speed * dt / currentArcLen) * N_PTS) % N_PTS;
+        writeClock += dt * speedMul;
       }
 
-      // Exact kubai damped horizontal micro-shake on Error: 1.6 * sin(2π * 7t) * e^(-7t)
+      // Smoothly track active crossing-hub anchor so condensed hub droplet always sits dead-on the curve's center/crossing
+      const [tgtHubX, tgtHubY] = hubForShape(activeShape);
+      curHubX += (tgtHubX - curHubX) * Math.min(1, dt * 10);
+      curHubY += (tgtHubY - curHubY) * Math.min(1, dt * 10);
+
+      // Apply Write squash-and-stretch wave & subtle Hub breathing into drawPts
+      const hubScale = 1 - hubCondense * 0.085;
+      const hx = curHubX, hy = curHubY;
+      if (squashWeight > 0.005 || hubCondense > 0.005) {
+        // Left-to-right keystroke ripple: left small loop charges (compresses), right big loop hops & stretches!
+        const cyc = (writeClock * 0.95) % 1;
+        const leftPulse = cyc < 0.42 ? Math.pow(Math.sin(Math.PI * (cyc / 0.42)), 1.35) : 0;
+        const rightCyc = (cyc - 0.22 + 1) % 1;
+        const rightPulse = rightCyc < 0.48 ? Math.pow(Math.sin(Math.PI * (rightCyc / 0.48)), 1.35) : 0;
+
+        for (let i = 0; i < N_PTS; i++) {
+          let x = curPts[i * 2];
+          let y = curPts[i * 2 + 1];
+
+          if (squashWeight > 0.005) {
+            const isLeft = x < hx;
+            const distNorm = Math.min(1, Math.abs(x - hx) / 26);
+            if (isLeft) {
+              // Subtle horizontal charge compression + vertical lift on left small loop
+              x = hx + (x - hx) * (1 - 0.11 * leftPulse * squashWeight);
+              y = hy + (y - hy) * (1 + 0.16 * leftPulse * squashWeight) - 1.3 * leftPulse * distNorm * squashWeight;
+            } else {
+              // Expansive elastic bounce on right big loop
+              x = hx + (x - hx) * (1 + 0.055 * rightPulse * squashWeight);
+              y = hy + (y - hy) * (1 + 0.13 * rightPulse * squashWeight) - 1.8 * rightPulse * distNorm * squashWeight;
+            }
+          }
+
+          if (hubCondense > 0.005) {
+            x = hx + (x - hx) * hubScale;
+            y = hy + (y - hy) * hubScale;
+          }
+          drawPts[i * 2] = x;
+          drawPts[i * 2 + 1] = y;
+        }
+      } else {
+        drawPts.set(curPts);
+      }
+
       let shakeX = 0;
       if (errorShakeTime < 0.85) {
         errorShakeTime += dt;
-        shakeX = 1.6 * Math.sin(Math.PI * 2 * 7 * errorShakeTime) * Math.exp(-7 * errorShakeTime);
+        shakeX = 1.6 * Math.sin(TAU * 7 * errorShakeTime) * Math.exp(-7 * errorShakeTime);
       }
 
       // =====================================================================
-      // Render on 64x64 Logical Canvas (Pure Opaque bg->ink Mixing)
+      // Render on 64x64 Logical Canvas (Zero-GC 256-LUT Opaque Mixing)
       // =====================================================================
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, px, px);
       const sc = px / 64;
       ctx.setTransform(sc, 0, 0, sc, 0, 0);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      const activeInk = mixRgb(inkRgb, errRgb, errorMix);
+      const pureInk = errorMix < 0.005;
+      const pureErr = errorMix > 0.995;
+      const lut = pureInk ? inkLUT : pureErr ? errLUT : null;
 
-      ctx.save();
-      if (Math.abs(shakeX) > 1e-4) ctx.translate(shakeX, 0);
+      ctx.fillStyle = inkLUT[0];
+      ctx.fillRect(0, 0, 64, 64);
 
-      // 1. Complete closed curve guide (2.8u at 16% ink) — or crisp solid 3.4u trooly mark in Idle/Done/Error
-      const baseTone = 0.16 * guide;
+      if (Math.abs(shakeX) > 1e-4) { ctx.save(); ctx.translate(shakeX, 0); }
+
+      // 1. Guide / Solid Curve
+      const baseTone = 0.16 * guide * (1 - hubCondense * 0.35);
       const curveTone = baseTone + (1.0 - baseTone) * solidMix;
-      const curveWidth = guideW + (3.4 - guideW) * solidMix;
+      const curveW = guideW + (3.4 - guideW) * solidMix;
 
       ctx.beginPath();
-      ctx.moveTo(currentPts[0].x, currentPts[0].y);
-      for (let i = 1; i < N_PTS; i++) {
-        ctx.lineTo(currentPts[i].x, currentPts[i].y);
-      }
+      ctx.moveTo(drawPts[0], drawPts[1]);
+      for (let i = 1; i < N_PTS; i++) ctx.lineTo(drawPts[i * 2], drawPts[i * 2 + 1]);
       ctx.closePath();
-      ctx.strokeStyle = mixRgbStr(bgRgb, activeInk, curveTone);
-      ctx.lineWidth = curveWidth;
+      ctx.strokeStyle = lut
+        ? lut[(curveTone * 255 + 0.5) | 0]
+        : mixDynamicStr(bgRgb, inkRgb, errRgb, errorMix, curveTone);
+      ctx.lineWidth = curveW;
       ctx.stroke();
 
-      // 2. Silky Opaque-Mixed Liquid-Mercury Tapered Trail(s)
-      //    Grows seamlessly out of the 16% 2.8u guide into a 100% 5.2u head!
-      const drawMercuryHead = (offsetFrac: number, weight: number) => {
-        const eff = weight * (1 - solidMix);
-        if (eff <= 0.01 || trail <= 0.01) return;
+      // 2. Silky Opaque-Mixed Liquid-Mercury Head(s)
+      const effBase = (1 - solidMix) * (1 - hubCondense * 0.88);
+      const maxSteps = cfg.size <= 28 ? 28 : cfg.size <= 48 ? 44 : 76;
 
-        const headIdx = headPos + offsetFrac * N_PTS;
-        const trailVerts = Math.min(0.99, trail) * N_PTS;
-        const steps = Math.max(28, Math.round(trail * 130));
-        const baseT = 0.16 * guide;
+      if (effBase > 0.01 && trail > 0.01) {
+        const drawHeadAt = (uCenter: number, weight: number, trailShare: number, maxW: number) => {
+          const eff = weight * effBase;
+          if (eff <= 0.01 || trailShare <= 0.01) return;
+          const headIdx = uCenter * N_PTS;
+          const trailVerts = Math.min(0.99, trailShare) * N_PTS;
+          const steps = Math.max(16, Math.round(trailShare * maxSteps * 2.2));
+          let prevX = 0, prevY = 0;
+          for (let i = 0; i <= steps; i++) {
+            const s = i / steps;
+            let fIdx = headIdx - (1 - s) * trailVerts;
+            fIdx = ((fIdx % N_PTS) + N_PTS) % N_PTS;
+            const i0 = fIdx | 0;
+            const i1 = (i0 + 1) % N_PTS;
+            const lt = fIdx - i0;
+            const x = drawPts[i0 * 2] + (drawPts[i1 * 2] - drawPts[i0 * 2]) * lt;
+            const y = drawPts[i0 * 2 + 1] + (drawPts[i1 * 2 + 1] - drawPts[i0 * 2 + 1]) * lt;
+            if (i > 0) {
+              const sm = (i - 0.5) / steps;
+              const tone = baseTone + (1.0 - baseTone) * Math.pow(sm, fadePow) * eff;
+              ctx.strokeStyle = lut
+                ? lut[(tone * 255 + 0.5) | 0]
+                : mixDynamicStr(bgRgb, inkRgb, errRgb, errorMix, tone);
+              ctx.lineWidth = guideW + (maxW - guideW) * Math.pow(sm, widthPow) * eff;
+              ctx.beginPath();
+              ctx.moveTo(prevX, prevY);
+              ctx.lineTo(x, y);
+              ctx.stroke();
+            }
+            prevX = x; prevY = y;
+          }
+        };
 
-        for (let i = 0; i < steps; i++) {
-          const s0 = i / steps;
-          const s1 = (i + 1) / steps;
-          const sMid = (s0 + s1) * 0.5;
-          const pA = samplePolyline(currentPts, headIdx - (1 - s0) * trailVerts);
-          const pB = samplePolyline(currentPts, headIdx - (1 - s1) * trailVerts);
+        const rawU = headPos / N_PTS;
+        const primaryU = beatWeight > 0.02
+          ? applyBeatRelay(rawU, false, beatWeight)
+          : applyTimeWarp(rawU, timeWarpWeight);
 
-          const tone = baseT + (1.0 - baseT) * Math.pow(sMid, fadePow) * eff;
-          const w = guideW + (headW - guideW) * Math.pow(sMid, widthPow) * eff;
-
-          ctx.beginPath();
-          ctx.moveTo(pA.x, pA.y);
-          ctx.lineTo(pB.x, pB.y);
-          ctx.strokeStyle = mixRgbStr(bgRgb, activeInk, tone);
-          ctx.lineWidth = w;
-          ctx.stroke();
+        if (h3Weight > 0.02) {
+          // 3 equidistant (120°) agile beads (Parallel Tools)
+          const off2 = 0.5 + (1 / 3 - 0.5) * h3Weight;
+          drawHeadAt(primaryU, 1.0, trail, headW);
+          drawHeadAt((primaryU + off2) % 1, Math.max(h2Weight, h3Weight), trail, headW);
+          drawHeadAt((primaryU + 2 / 3) % 1, h3Weight, trail, headW);
+        } else {
+          drawHeadAt(primaryU, 1.0, trail, headW);
+          if (h2Weight > 0.01) {
+            const u2 = beatWeight > 0.02
+              ? applyBeatRelay(rawU, true, beatWeight)
+              : (primaryU + 0.5) % 1;
+            drawHeadAt(u2, h2Weight, trail, headW);
+          }
+          if (carouselWeight > 0.01) {
+            // Smaller counter-returning carousel bead (Search depth counterpoint!)
+            const uBack = applyTimeWarp((rawU + 0.52) % 1, timeWarpWeight * 0.7);
+            drawHeadAt(uBack, carouselWeight * 0.72, trail * 0.58, guideW + (headW - guideW) * 0.55);
+          }
         }
-      };
-
-      drawMercuryHead(0, 1.0);
-      if (head2Weight > 0.01) {
-        drawMercuryHead(0.5, head2Weight);
       }
 
-      ctx.restore();
+      // 3. Crossing-Hub Condensed Droplet during Seam->Out->Hub->In bloom
+      if (hubCondense > 0.03 && solidMix < 0.8) {
+        const dotR = (guideW * 0.5 + (headW * 0.58 - guideW * 0.5) * hubCondense);
+        const dotTone = baseTone + (1.0 - baseTone) * hubCondense;
+        ctx.beginPath();
+        ctx.arc(hx, hy, dotR, 0, TAU);
+        ctx.fillStyle = lut
+          ? lut[(dotTone * 255 + 0.5) | 0]
+          : mixDynamicStr(bgRgb, inkRgb, errRgb, errorMix, dotTone);
+        ctx.fill();
+      }
+
+      if (Math.abs(shakeX) > 1e-4) ctx.restore();
       rafId = requestAnimationFrame(frame);
     };
 
