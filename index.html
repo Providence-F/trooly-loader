@@ -530,7 +530,7 @@
         thinking: { shape: 'trooly',         speed: 60,  trail: 0.28, guide: 1.0, heads: 1, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.70] },
         search:   { shape: 'trooly',         speed: 78,  trail: 0.24, guide: 1.0, heads: 1, solid: 0,   isError: 0, timeWarp: 1.0,  carousel: 1, squash: 0, beatRelay: 0, seams: [0, 0.5] },
         write:    { shape: 'trooly',         speed: 74,  trail: 0.25, guide: 1.0, heads: 1, solid: 0,   isError: 0, timeWarp: 0.25, carousel: 0, squash: 1, beatRelay: 0, seams: [0, 0.5] },
-        code:     { shape: 'chain3',         speed: 92,  trail: 0.21, guide: 1.0, heads: 2, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 1, seams: [0, 0.25, 0.5, 0.75] },
+        code:     { shape: 'chain3',         speed: 92,  trail: 0.17, guide: 1.0, heads: 2, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 1, seams: [0, 0.25, 0.5, 0.75] },
         parallel: { shape: 'sym_inf',        speed: 104, trail: 0.13, guide: 1.0, heads: 3, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.333, 0.667] },
         waiting:  { shape: 'cassini_peanut', speed: 26,  trail: 0.42, guide: 0.6, heads: 1, solid: 0,   isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0, 0.5] },
         done:     { shape: 'trooly',         speed: 0,   trail: 1.0,  guide: 1.0, heads: 0, solid: 1.0, isError: 0, timeWarp: 0,    carousel: 0, squash: 0, beatRelay: 0, seams: [0] },
@@ -542,7 +542,7 @@
         thinking: { kicker: 'TROOLY ∞ · 60 U/S · 1 HEAD', title: 'Think · 深度思考', desc: '精准 trooly 左小右大非对称无穷大：单颗水银头部从 16% 淡墨导轨中平滑长出，以 60 u/s 从容匀速巡航。' },
         search:   { kicker: 'TIME WARP · FAST CHARGE / BROAD SWEEP', title: 'Search · 检索与扫描', desc: '融合非对称时间扭曲：主水银头过左小环快闪蓄力（1 拍）、扫右大环宽阔延展（2 拍），搭配一颗反向微珠形成旋转木马纵深回流。' },
         write:    { kicker: 'SQUASH & STRETCH · KEYSTROKE BREATH', title: 'Write · 流式输出与写作', desc: '保持 trooly ∞ 轮廓，左小环微压蓄力 → 能量经交叉点传递至右大环轻盈弹跳舒展（sin(πq)^1.35），自带打字节律与生命弹性。' },
-        code:     { kicker: '3-LOOP CHAIN · QUINTIC BEAT RELAY', title: 'Code · 编码与精密执行', desc: '水平三环无穷链 + 五次方缓动（6t⁵-15t⁴+10t³）双星交替跃迁：一颗疾驰跃过交叉点，另一颗微停接力，呈现精密擒纵工程节拍。' },
+        code:     { kicker: '3-LOOP CHAIN · 4-BEAT SYMMETRIC ESCAPEMENT', title: 'Code · 编码与精密执行', desc: '水平三环无穷链 + 4 拍五次方（6t⁵-15t⁴+10t³）180° 中心对称同步跃迁：双星永远镜像分立、绝不碰撞遮挡，利落呈现精密工程节拍。' },
         parallel: { kicker: 'SYMMETRIC ∞ · 3 EQUIDISTANT BEADS', title: 'Parallel · 多工具并发', desc: '平滑舒展为均衡对称双纽线，3 颗相隔 120° 的敏捷短水银珠以 104 u/s 并发追逐，用「1→2→3 珠」数量梯度直观区分并发度。' },
         waiting:  { kicker: 'CASSINI PEANUT · 26 U/S · GUIDE 60%', title: 'Wait · 等待确认', desc: '交叉腰部柔和松开为温润水平卡西尼花生环，导轨淡至 60%，42% 柔和长尾以 26 u/s 缓缓滑行守候。' },
         done:     { kicker: 'TRAIL SEAL 100% · CANONICAL TROOLY ∞', title: 'Done · 完成闭合', desc: '丝滑收束回 trooly 非对称无穷大，水银流光顺势拉满 100% 无缝闭合为纤细纯墨原标（零对勾）。' },
@@ -655,13 +655,13 @@
         }
         const chain3 = resampleToF32(rx, ry, M, N_PTS);
 
-        // 4. Horizontal Cassini Peanut Oval (Waiting)
-        const ratio = 1.15, r4 = ratio * ratio * ratio * ratio, cScale = 24.8 / Math.sqrt(1 + ratio * ratio);
+        // 4. Deeply Sculpted Horizontal Cassini Peanut Oval (c/a = 1.032, 52% deep waist pinch)
+        const ratio = 1.032, r4 = ratio * ratio * ratio * ratio, cScale = 25.0 / Math.sqrt(1 + ratio * ratio);
         for (let i = 0; i < M; i++) {
           const th = (i / M) * TAU, c2 = Math.cos(2 * th), s2 = Math.sin(2 * th);
           const r = Math.sqrt(Math.max(0, c2 + Math.sqrt(Math.max(0, r4 - s2 * s2)))) * cScale;
           rx[i] = CX + r * Math.cos(th);
-          ry[i] = CY + r * Math.sin(th);
+          ry[i] = CY + r * Math.sin(th) * 1.24;
         }
         const cassini_peanut = resampleToF32(rx, ry, M, N_PTS);
 
@@ -712,19 +712,13 @@
         return ((u01 + (warped - u01) * strength) % 1 + 1) % 1;
       }
 
-      function applyBeatRelay(u01, isSecondHead, strength) {
-        const linear = (u01 + (isSecondHead ? 0.5 : 0)) % 1;
-        if (strength <= 0.005) return linear;
-        const phase2 = u01 * 2;
-        const beat = (phase2 | 0) % 2;
-        const frac = phase2 - (phase2 | 0);
-        const beatPos = isSecondHead
-          ? (beat === 0 ? 0.5 + 0.08 * frac : 0.58 + 0.42 * quinticEase(frac))
-          : (beat === 0 ? 0.42 * quinticEase(frac) : 0.42 + 0.08 * frac);
-        let diff = beatPos - linear;
-        if (diff > 0.5) diff -= 1;
-        if (diff < -0.5) diff += 1;
-        return ((linear + diff * strength) % 1 + 1) % 1;
+      function applyCodeBeats(u01, strength) {
+        if (strength <= 0.005) return u01;
+        const b4 = u01 * 4;
+        const beat = b4 | 0;
+        const frac = b4 - beat;
+        const stepped = (beat + 0.78 * quinticEase(frac) + 0.22 * frac) / 4;
+        return ((u01 + (stepped - u01) * strength) % 1 + 1) % 1;
       }
 
       const visObserver = typeof IntersectionObserver !== 'undefined'
@@ -993,7 +987,7 @@
             const hasShake = Math.abs(this.shakeX) > 1e-4;
             const rawU = this.headPos / N_PTS;
             const primaryU = this.beatWeight > 0.02
-              ? applyBeatRelay(rawU, false, this.beatWeight)
+              ? applyCodeBeats(rawU, this.beatWeight)
               : applyTimeWarp(rawU, this.timeWarpWeight);
 
             for (let c = 0; c < this.canvases.length; c++) {
@@ -1019,50 +1013,65 @@
               ctx.stroke(guidePath);
 
               if (effBase > 0.01 && this.trail > 0.01) {
-                const drawHeadAt = (uCenter, weight, trailShare, maxW) => {
+                // Tonal-interleaved multi-head rendering: all heads draw from s=0 (faint tail)
+                // to s=1 (bright 100% head) together so faint tails NEVER occlude dark heads!
+                const activeHeads = [];
+                const pushHead = (uCenter, weight, trailShare, maxW) => {
                   const eff = weight * effBase;
                   if (eff <= 0.01 || trailShare <= 0.01) return;
-                  const headIdx = uCenter * N_PTS;
-                  const trailVerts = (trailShare < 0.99 ? trailShare : 0.99) * N_PTS;
-                  const steps = Math.max(16, Math.round(trailShare * item.maxSteps * 2.2));
-                  let prevX = 0, prevY = 0;
-                  for (let i = 0; i <= steps; i++) {
-                    const s = i / steps;
-                    let fIdx = headIdx - (1 - s) * trailVerts;
-                    fIdx = ((fIdx % N_PTS) + N_PTS) % N_PTS;
-                    const i0 = fIdx | 0, i1 = (i0 + 1) % N_PTS, lt = fIdx - i0;
-                    const x = dp[i0 * 2] + (dp[i1 * 2] - dp[i0 * 2]) * lt;
-                    const y = dp[i0 * 2 + 1] + (dp[i1 * 2 + 1] - dp[i0 * 2 + 1]) * lt;
-                    if (i > 0) {
-                      const sm = (i - 0.5) / steps;
-                      const tone = baseTone + (1.0 - baseTone) * Math.pow(sm, fp) * eff;
-                      ctx.strokeStyle = lut
-                        ? lut[(tone * 255 + 0.5) | 0]
-                        : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, tone);
-                      ctx.lineWidth = gw + (maxW - gw) * Math.pow(sm, wp) * eff;
-                      ctx.beginPath();
-                      ctx.moveTo(prevX, prevY);
-                      ctx.lineTo(x, y);
-                      ctx.stroke();
-                    }
-                    prevX = x; prevY = y;
-                  }
+                  activeHeads.push({
+                    headIdx: uCenter * N_PTS,
+                    eff,
+                    trailVerts: (trailShare < 0.99 ? trailShare : 0.99) * N_PTS,
+                    maxW,
+                    prevX: 0,
+                    prevY: 0,
+                  });
                 };
 
                 if (this.h3Weight > 0.02) {
                   const off2 = 0.5 + (1 / 3 - 0.5) * this.h3Weight;
-                  drawHeadAt(primaryU, 1.0, this.trail, hw);
-                  drawHeadAt((primaryU + off2) % 1, Math.max(this.h2Weight, this.h3Weight), this.trail, hw);
-                  drawHeadAt((primaryU + 2 / 3) % 1, this.h3Weight, this.trail, hw);
+                  pushHead(primaryU, 1.0, this.trail, hw);
+                  pushHead((primaryU + off2) % 1, Math.max(this.h2Weight, this.h3Weight), this.trail, hw);
+                  pushHead((primaryU + 2 / 3) % 1, this.h3Weight, this.trail, hw);
                 } else {
-                  drawHeadAt(primaryU, 1.0, this.trail, hw);
+                  pushHead(primaryU, 1.0, this.trail, hw);
                   if (this.h2Weight > 0.01) {
-                    const u2 = this.beatWeight > 0.02 ? applyBeatRelay(rawU, true, this.beatWeight) : (primaryU + 0.5) % 1;
-                    drawHeadAt(u2, this.h2Weight, this.trail, hw);
+                    pushHead((primaryU + 0.5) % 1, this.h2Weight, this.trail, hw);
                   }
                   if (this.carouselWeight > 0.01) {
                     const uBack = applyTimeWarp((rawU + 0.52) % 1, this.timeWarpWeight * 0.7);
-                    drawHeadAt(uBack, this.carouselWeight * 0.72, this.trail * 0.58, gw + (hw - gw) * 0.55);
+                    pushHead(uBack, this.carouselWeight * 0.72, this.trail * 0.58, gw + (hw - gw) * 0.55);
+                  }
+                }
+
+                if (activeHeads.length > 0) {
+                  const steps = Math.max(18, Math.round(this.trail * item.maxSteps * 2.2));
+                  for (let i = 0; i <= steps; i++) {
+                    const s = i / steps;
+                    const sm = (i - 0.5) / steps;
+                    const fadeFactor = i > 0 ? Math.pow(sm, fp) : 0;
+                    const widthFactor = i > 0 ? Math.pow(sm, wp) : 0;
+                    for (let h = 0; h < activeHeads.length; h++) {
+                      const hd = activeHeads[h];
+                      let fIdx = hd.headIdx - (1 - s) * hd.trailVerts;
+                      fIdx = ((fIdx % N_PTS) + N_PTS) % N_PTS;
+                      const i0 = fIdx | 0, i1 = (i0 + 1) % N_PTS, lt = fIdx - i0;
+                      const x = dp[i0 * 2] + (dp[i1 * 2] - dp[i0 * 2]) * lt;
+                      const y = dp[i0 * 2 + 1] + (dp[i1 * 2 + 1] - dp[i0 * 2 + 1]) * lt;
+                      if (i > 0) {
+                        const tone = baseTone + (1.0 - baseTone) * fadeFactor * hd.eff;
+                        ctx.strokeStyle = lut
+                          ? lut[(tone * 255 + 0.5) | 0]
+                          : mixDynamicStr(bgRgb, th.ink, th.err, this.errorMix, tone);
+                        ctx.lineWidth = gw + (hd.maxW - gw) * widthFactor * hd.eff;
+                        ctx.beginPath();
+                        ctx.moveTo(hd.prevX, hd.prevY);
+                        ctx.lineTo(x, y);
+                        ctx.stroke();
+                      }
+                      hd.prevX = x; hd.prevY = y;
+                    }
                   }
                 }
               }
@@ -1117,7 +1126,7 @@
         { state: 'thinking', name: 'Think · 深度思考', meta: '1 head · 60 u/s', desc: '精准 trooly 非对称 ∞，单颗水银头部从容匀速巡航。' },
         { state: 'search',   name: 'Search · 时间扭曲', meta: 'warp + carousel', desc: '左小环快闪蓄力、右大环宽阔横扫 + 反向微珠回流。' },
         { state: 'write',    name: 'Write · 弹性呼吸', meta: 'squash & stretch', desc: '左小环微压蓄力 → 右大环键帽式轻盈弹跳舒展。' },
-        { state: 'code',     name: 'Code · 节拍跃迁', meta: '3-loop · 2 beats', desc: '水平三环无穷链 + 五次方缓动双星交替擒纵跃迁。' },
+        { state: 'code',     name: 'Code · 节拍跃迁', meta: '3-loop · 4 beats', desc: '水平三环无穷链 + 4 拍五次方 180° 镜像同步跃迁。' },
         { state: 'parallel', name: 'Parallel · 三珠并行', meta: '3 beads · 120°', desc: '均衡对称双纽线，3 颗等距短水银珠高速并发追逐。' },
         { state: 'waiting',  name: 'Wait · 卡西尼花生', meta: '26 u/s · 60% rail', desc: '腰部柔和松开成水平花生摇篮，淡轨长尾安静守候。' },
       ];

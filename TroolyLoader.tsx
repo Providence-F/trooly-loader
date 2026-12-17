@@ -126,7 +126,7 @@ const STATE_SPECS: Record<TroolyAgentState, StateSpec> = {
     isError: 0, timeWarp: 0.25, carousel: 0, squash: 1.0, beatRelay: 0, seams: [0, 0.5],
   },
   code: {
-    shape: 'chain3', speed: 92, trail: 0.21, guide: 1.0, heads: 2, solid: 0,
+    shape: 'chain3', speed: 92, trail: 0.17, guide: 1.0, heads: 2, solid: 0,
     isError: 0, timeWarp: 0, carousel: 0, squash: 0, beatRelay: 1.0, seams: [0, 0.25, 0.5, 0.75],
   },
   parallel: {
@@ -266,16 +266,16 @@ function buildShapes() {
   }
   const chain3 = resampleToF32(rx, ry, M, N_PTS);
 
-  // 4. Horizontal Cassini Peanut Oval (Waiting)
-  const ratio = 1.15;
+  // 4. Deeply Sculpted Horizontal Cassini Peanut Oval (Waiting: c/a = 1.032, 52% deep waist pinch)
+  const ratio = 1.032;
   const r4 = ratio * ratio * ratio * ratio;
-  const cScale = 24.8 / Math.sqrt(1 + ratio * ratio);
+  const cScale = 25.0 / Math.sqrt(1 + ratio * ratio);
   for (let i = 0; i < M; i++) {
     const th = (i / M) * TAU;
     const c2 = Math.cos(2 * th), s2 = Math.sin(2 * th);
     const r = Math.sqrt(Math.max(0, c2 + Math.sqrt(Math.max(0, r4 - s2 * s2)))) * cScale;
     rx[i] = CX + r * Math.cos(th);
-    ry[i] = CY + r * Math.sin(th);
+    ry[i] = CY + r * Math.sin(th) * 1.24;
   }
   const cassini_peanut = resampleToF32(rx, ry, M, N_PTS);
 
@@ -328,34 +328,19 @@ function applyTimeWarp(u01: number, strength: number): number {
   return ((u01 + (warped - u01) * strength) % 1 + 1) % 1;
 }
 
-/** Beat-quantized alternating escapement (inspired by corner-dots code): 2 beats per lap, head 0 leaps on beat 0 while head 1 coasts, then swap! */
-function applyBeatRelay(u01: number, isSecondHead: boolean, strength: number): number {
-  const linear = (u01 + (isSecondHead ? 0.5 : 0)) % 1;
-  if (strength <= 0.005) return linear;
-  const phase2 = u01 * 2; // [0..2) -> 2 alternating beats
-  const beat = Math.floor(phase2) % 2;
-  const frac = phase2 - Math.floor(phase2);
-  const myBeat = isSecondHead ? 1 : 0;
-  // Active head leaps 0.42 of the loop with crisp quintic easing; resting head gently coasts 0.08
-  const baseHalf = isSecondHead ? 0.5 : 0.0;
-  let rel = 0;
-  if (beat === myBeat) {
-    rel = (beat === 1 && !isSecondHead ? 0.5 : 0) + 0.42 * quinticEase(frac);
-  } else {
-    const prevDone = beat === 1 && !isSecondHead ? 0.42 : beat === 0 && isSecondHead ? 0.42 : 0;
-    rel = prevDone + 0.08 * frac;
-  }
-  // Exact continuous wrap across both halves:
-  // On beat 0: head 0 advances [0 -> 0.42], head 1 coasts [0.50 -> 0.58]
-  // On beat 1: head 0 coasts [0.42 -> 0.50], head 1 advances [0.58 -> 1.00]
-  const beatPos = isSecondHead
-    ? (beat === 0 ? 0.5 + 0.08 * frac : 0.58 + 0.42 * quinticEase(frac))
-    : (beat === 0 ? 0.42 * quinticEase(frac) : 0.42 + 0.08 * frac);
-  // Short modular lerp between linear and beatPos
-  let diff = beatPos - linear;
-  if (diff > 0.5) diff -= 1;
-  if (diff < -0.5) diff += 1;
-  return ((linear + diff * strength) % 1 + 1) % 1;
+/**
+ * Synchronized 4-beat quintic escapement (inspired by corner-dots code):
+ * Keeps both opposing heads locked at exact 180° central symmetry (u2 = u1 + 0.5),
+ * guaranteeing (x2, y2) = (-x1, -y1) on the 3-loop chain -> mathematically IMPOSSIBLE
+ * for the two beads or tails to ever meet or occlude at any crossing node!
+ */
+function applyCodeBeats(u01: number, strength: number): number {
+  if (strength <= 0.005) return u01;
+  const b4 = u01 * 4;
+  const beat = Math.floor(b4);
+  const frac = b4 - beat;
+  const stepped = (beat + 0.78 * quinticEase(frac) + 0.22 * frac) / 4;
+  return ((u01 + (stepped - u01) * strength) % 1 + 1) % 1;
 }
 
 export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
@@ -706,66 +691,80 @@ export const TroolyLoader: React.FC<TroolyLoaderProps> = ({
       ctx.lineWidth = curveW;
       ctx.stroke();
 
-      // 2. Silky Opaque-Mixed Liquid-Mercury Head(s)
+      // 2. Silky Opaque-Mixed Liquid-Mercury Head(s) — Tonal-Interleaved Rendering:
+      //    Advances all active heads together from s=0 (faint tail) -> s=1 (bright 100% head)
+      //    so a faint tail can NEVER paint over or occlude a bright head even at a curve crossing!
       const effBase = (1 - solidMix) * (1 - hubCondense * 0.88);
       const maxSteps = cfg.size <= 28 ? 28 : cfg.size <= 48 ? 44 : 76;
 
       if (effBase > 0.01 && trail > 0.01) {
-        const drawHeadAt = (uCenter: number, weight: number, trailShare: number, maxW: number) => {
+        const activeHeads: { headIdx: number; eff: number; trailVerts: number; maxW: number; prevX: number; prevY: number }[] = [];
+        const pushHead = (uCenter: number, weight: number, trailShare: number, maxW: number) => {
           const eff = weight * effBase;
           if (eff <= 0.01 || trailShare <= 0.01) return;
-          const headIdx = uCenter * N_PTS;
-          const trailVerts = Math.min(0.99, trailShare) * N_PTS;
-          const steps = Math.max(16, Math.round(trailShare * maxSteps * 2.2));
-          let prevX = 0, prevY = 0;
-          for (let i = 0; i <= steps; i++) {
-            const s = i / steps;
-            let fIdx = headIdx - (1 - s) * trailVerts;
-            fIdx = ((fIdx % N_PTS) + N_PTS) % N_PTS;
-            const i0 = fIdx | 0;
-            const i1 = (i0 + 1) % N_PTS;
-            const lt = fIdx - i0;
-            const x = drawPts[i0 * 2] + (drawPts[i1 * 2] - drawPts[i0 * 2]) * lt;
-            const y = drawPts[i0 * 2 + 1] + (drawPts[i1 * 2 + 1] - drawPts[i0 * 2 + 1]) * lt;
-            if (i > 0) {
-              const sm = (i - 0.5) / steps;
-              const tone = baseTone + (1.0 - baseTone) * Math.pow(sm, fadePow) * eff;
-              ctx.strokeStyle = lut
-                ? lut[(tone * 255 + 0.5) | 0]
-                : mixDynamicStr(bgRgb, inkRgb, errRgb, errorMix, tone);
-              ctx.lineWidth = guideW + (maxW - guideW) * Math.pow(sm, widthPow) * eff;
-              ctx.beginPath();
-              ctx.moveTo(prevX, prevY);
-              ctx.lineTo(x, y);
-              ctx.stroke();
-            }
-            prevX = x; prevY = y;
-          }
+          activeHeads.push({
+            headIdx: uCenter * N_PTS,
+            eff,
+            trailVerts: Math.min(0.99, trailShare) * N_PTS,
+            maxW,
+            prevX: 0,
+            prevY: 0,
+          });
         };
 
         const rawU = headPos / N_PTS;
         const primaryU = beatWeight > 0.02
-          ? applyBeatRelay(rawU, false, beatWeight)
+          ? applyCodeBeats(rawU, beatWeight)
           : applyTimeWarp(rawU, timeWarpWeight);
 
         if (h3Weight > 0.02) {
-          // 3 equidistant (120°) agile beads (Parallel Tools)
           const off2 = 0.5 + (1 / 3 - 0.5) * h3Weight;
-          drawHeadAt(primaryU, 1.0, trail, headW);
-          drawHeadAt((primaryU + off2) % 1, Math.max(h2Weight, h3Weight), trail, headW);
-          drawHeadAt((primaryU + 2 / 3) % 1, h3Weight, trail, headW);
+          pushHead(primaryU, 1.0, trail, headW);
+          pushHead((primaryU + off2) % 1, Math.max(h2Weight, h3Weight), trail, headW);
+          pushHead((primaryU + 2 / 3) % 1, h3Weight, trail, headW);
         } else {
-          drawHeadAt(primaryU, 1.0, trail, headW);
+          pushHead(primaryU, 1.0, trail, headW);
           if (h2Weight > 0.01) {
-            const u2 = beatWeight > 0.02
-              ? applyBeatRelay(rawU, true, beatWeight)
-              : (primaryU + 0.5) % 1;
-            drawHeadAt(u2, h2Weight, trail, headW);
+            pushHead((primaryU + 0.5) % 1, h2Weight, trail, headW);
           }
           if (carouselWeight > 0.01) {
-            // Smaller counter-returning carousel bead (Search depth counterpoint!)
             const uBack = applyTimeWarp((rawU + 0.52) % 1, timeWarpWeight * 0.7);
-            drawHeadAt(uBack, carouselWeight * 0.72, trail * 0.58, guideW + (headW - guideW) * 0.55);
+            pushHead(uBack, carouselWeight * 0.72, trail * 0.58, guideW + (headW - guideW) * 0.55);
+          }
+        }
+
+        if (activeHeads.length > 0) {
+          const steps = Math.max(18, Math.round(trail * maxSteps * 2.2));
+          for (let i = 0; i <= steps; i++) {
+            const s = i / steps;
+            const sm = (i - 0.5) / steps;
+            const fadeFactor = i > 0 ? Math.pow(sm, fadePow) : 0;
+            const widthFactor = i > 0 ? Math.pow(sm, widthPow) : 0;
+
+            for (let h = 0; h < activeHeads.length; h++) {
+              const hd = activeHeads[h];
+              let fIdx = hd.headIdx - (1 - s) * hd.trailVerts;
+              fIdx = ((fIdx % N_PTS) + N_PTS) % N_PTS;
+              const i0 = fIdx | 0;
+              const i1 = (i0 + 1) % N_PTS;
+              const lt = fIdx - i0;
+              const x = drawPts[i0 * 2] + (drawPts[i1 * 2] - drawPts[i0 * 2]) * lt;
+              const y = drawPts[i0 * 2 + 1] + (drawPts[i1 * 2 + 1] - drawPts[i0 * 2 + 1]) * lt;
+
+              if (i > 0) {
+                const tone = baseTone + (1.0 - baseTone) * fadeFactor * hd.eff;
+                ctx.strokeStyle = lut
+                  ? lut[(tone * 255 + 0.5) | 0]
+                  : mixDynamicStr(bgRgb, inkRgb, errRgb, errorMix, tone);
+                ctx.lineWidth = guideW + (hd.maxW - guideW) * widthFactor * hd.eff;
+                ctx.beginPath();
+                ctx.moveTo(hd.prevX, hd.prevY);
+                ctx.lineTo(x, y);
+                ctx.stroke();
+              }
+              hd.prevX = x;
+              hd.prevY = y;
+            }
           }
         }
       }
